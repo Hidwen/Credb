@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Creator Dashboard (CreDB) — solo creator publishing & analytics",
   "scripts": {
-    "postinstall": "echo Vercel frontend build"
+    "postinstall": "echo Vercel frontend build",
     "db:generate": "npm run db:generate --workspace server",
     "db:push": "npm run db:push --workspace server",
     "dev:server": "npm run dev --workspace server",
