@@ -1,0 +1,33 @@
+import "dotenv/config";
+import { z } from "zod";
+
+const envSchema = z.object({
+  DATABASE_URL: z.string().default("file:./dev.db"),
+  PORT: z.coerce.number().default(3001),
+  CLIENT_ORIGIN: z.string().default("http://localhost:5173"),
+  JWT_SECRET: z.string().min(16).default("dev-only-change-me-please-123456"),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  YOUTUBE_CLIENT_ID: z.string().optional(),
+  YOUTUBE_CLIENT_SECRET: z.string().optional(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_PRICE_MONTHLY: z.string().optional(),
+  STRIPE_PRICE_YEARLY: z.string().optional(),
+  NVIDIA_API_KEY: z.string().optional(),
+  NVIDIA_MODEL: z.string().default("openai/gpt-oss-120b"),
+
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  /** Local dev: grant premium to this Google account email (no Stripe). Leave empty in production. */
+  DEV_PREMIUM_EMAIL: z.string().optional(),
+});
+
+
+
+export const env = envSchema.parse(process.env);
+
+export const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
