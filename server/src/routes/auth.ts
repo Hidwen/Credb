@@ -20,7 +20,7 @@ authRouter.get("/google", (req, res) => {
   }
   const params = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
-    redirect_uri: `${req.protocol}://${req.get("host")}/api/auth/google/callback`,
+    redirect_uri: `https://server-production-ff4f.up.railway.app/api/auth/google/callback`,
     response_type: "code",
     scope: ["openid", "email", "profile"].join(" "),
     access_type: "offline",
@@ -40,7 +40,7 @@ authRouter.get("/google/callback", async (req, res) => {
         code,
         client_id: env.GOOGLE_CLIENT_ID!,
         client_secret: env.GOOGLE_CLIENT_SECRET!,
-        redirect_uri: `${req.protocol}://${req.get("host")}/api/auth/google/callback`,
+        redirect_uri: `https://server-production-ff4f.up.railway.app/api/auth/google/callback`,
         grant_type: "authorization_code",
       }),
     });
@@ -75,7 +75,6 @@ authRouter.get("/google/callback", async (req, res) => {
 });
 
 authRouter.post("/logout", (req, res) => {
-  const isProduction = env.CLIENT_ORIGIN.includes("vercel.app");
   res.clearCookie("creadb_session", {
     httpOnly: true,
     sameSite: "none",
