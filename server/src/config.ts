@@ -4,7 +4,7 @@ import { z } from "zod";
 const envSchema = z.object({
   DATABASE_URL: z.string().default("file:./dev.db"),
   PORT: z.coerce.number().default(3001),
-  CLIENT_ORIGIN: z.string().default("http://localhost:5173"),
+  CLIENT_ORIGIN: z.string().default("https://credb.vercel.app"),
   JWT_SECRET: z.string().min(16).default("dev-only-change-me-please-123456"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),

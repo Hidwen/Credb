@@ -4,9 +4,9 @@ import jwt from "jsonwebtoken";
 import https from "https";
 import { URL } from "url";
 
-// Avoid compile-time namespace issues with googleapis generics.
-// We use lightweight runtime-checked typing instead of strict google.* namespace types.
-type GoogleAuthClient = any;
+
+
+
 
 import { env } from "../config.js";
 import { prisma } from "../db.js";
@@ -1023,7 +1023,9 @@ youtubeRouter.get("/upload-sessions", requireAuth, async (req: AuthedRequest, re
 });
 
 youtubeRouter.delete("/upload-sessions/:id", requireAuth, async (req: AuthedRequest, res) => {
-  const session = uploadSessions.get(req.params.id);
+  const sessionId = typeof req.params.id === "string" ? req.params.id : req.params.id?.[0] || "";
+  if (!sessionId) return res.status(400).json({ error: "invalid_session_id" });
+  const session = uploadSessions.get(sessionId);
   if (!session || session.userId !== req.userId) {
     return res.status(404).json({ error: "session_not_found" });
   }
@@ -1041,25 +1043,25 @@ youtubeRouter.delete("/upload-sessions/:id", requireAuth, async (req: AuthedRequ
     }
   }
 
-  uploadSessions.delete(req.params.id);
+  uploadSessions.delete(sessionId);
   return res.json({ ok: true });
 });
 
 youtubeRouter.post("/upload-sessions/:id/reschedule", requireAuth, async (req: AuthedRequest, res) => {
-  const session = uploadSessions.get(req.params.id);
+  const sessionId = typeof req.params.id === "string" ? req.params.id : req.params.id?.[0] || "";
+  if (!sessionId) return res.status(400).json({ error: "invalid_session_id" });
+  const session = uploadSessions.get(sessionId);
   const newDate = typeof req.body?.schedule === "string" ? req.body.schedule : "";
   if (!session || session.userId !== req.userId) {
     return res.status(404).json({ error: "session_not_found" });
   }
   if (!newDate) return res.status(400).json({ error: "schedule_date_required" });
-
   if (session.videoId) {
     try {
       const user = req.user!;
       if (user.youtubeRefreshToken) {
         const oauth2Client = getYoutubeOauthClient(user);
         const yt = youtubeDataClient(oauth2Client);
-        
         const vid = await yt.videos.list({ part: ["snippet", "status"], id: [session.videoId] });
         const item = vid.data.items?.[0];
         if (item) {
@@ -1082,9 +1084,8 @@ youtubeRouter.post("/upload-sessions/:id/reschedule", requireAuth, async (req: A
       return res.status(502).json({ error: "youtube_reschedule_failed" });
     }
   }
-
-  updateUploadSession(req.params.id, { scheduledAt: newDate });
-  return res.json({ ok: true, session: uploadSessions.get(req.params.id) });
+  updateUploadSession(sessionId, { scheduledAt: newDate });
+  return res.json({ ok: true, session: uploadSessions.get(sessionId) });
 });
 
 youtubeRouter.delete("/videos/:id", requireAuth, async (req: AuthedRequest, res) => {

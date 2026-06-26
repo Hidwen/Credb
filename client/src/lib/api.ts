@@ -1,4 +1,6 @@
-const base = "";
+const base = import.meta.env.PROD 
+  ? "https://server-production-ff4f.up.railway.app" 
+  : "";
 
 async function parse(res: Response) {
   const text = await res.text();

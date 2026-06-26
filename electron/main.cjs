@@ -1,7 +1,6 @@
 const { app, BrowserWindow, shell } = require("electron");
 
-const CLIENT = process.env.CREADB_CLIENT_URL || "http://localhost:5173";
-
+const CLIENT = process.env.CREADB_CLIENT_URL || "https://credb.vercel.app";
 function createWindow() {
   const win = new BrowserWindow({
     width: 1320,

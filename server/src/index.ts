@@ -32,9 +32,7 @@ app.get("/api/health", (_req, res) => res.json({ ok: true, service: "creadb-serv
 
 app.use("/api/auth", authRouter);
 app.use("/api/billing", billingRouter);
-
 app.use("/api/youtube", youtubeRouter);
-
 app.use("/api/thiva", thivaRouter);
 app.use("/api/analytics", analyticsRouter);
 

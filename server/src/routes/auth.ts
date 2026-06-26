@@ -64,7 +64,7 @@ authRouter.get("/google/callback", async (req, res) => {
     res.cookie("creadb_session", jwt, {
       httpOnly: true,
       sameSite: "lax",
-      secure: false,
+      secure: true,
       maxAge: SESSION_MS,
     });
     const next = user.cpinHash ? "/" : "/onboarding/cpin";
@@ -75,7 +75,12 @@ authRouter.get("/google/callback", async (req, res) => {
 });
 
 authRouter.post("/logout", (req, res) => {
-  res.clearCookie("creadb_session", { httpOnly: true, sameSite: "lax" });
+  const isProduction = env.CLIENT_ORIGIN.includes("vercel.app");
+  res.clearCookie("creadb_session", {
+    httpOnly: true,
+    sameSite: isProduction ? "none" : "lax",
+    secure: true,
+  });
   res.json({ ok: true });
 });
 
