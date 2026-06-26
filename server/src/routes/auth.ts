@@ -63,7 +63,7 @@ authRouter.get("/google/callback", async (req, res) => {
     const jwt = signSession({ sub: user.id, email: user.email });
     res.cookie("creadb_session", jwt, {
       httpOnly: true,
-      sameSite: "lax",
+      sameSite: "none",
       secure: true,
       maxAge: SESSION_MS,
     });
@@ -78,7 +78,7 @@ authRouter.post("/logout", (req, res) => {
   const isProduction = env.CLIENT_ORIGIN.includes("vercel.app");
   res.clearCookie("creadb_session", {
     httpOnly: true,
-    sameSite: isProduction ? "none" : "lax",
+    sameSite: "none",
     secure: true,
   });
   res.json({ ok: true });
