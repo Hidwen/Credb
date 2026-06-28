@@ -69,8 +69,13 @@ authRouter.get("/google/callback", async (req, res) => {
     });
     const next = user.cpinHash ? "/" : "/onboarding/cpin";
     res.redirect(`${env.CLIENT_ORIGIN}${next}`);
-  } catch {
-    res.redirect(`${env.CLIENT_ORIGIN}/login?error=callback`);
+    } catch (error) {
+    console.error("GOOGLE CALLBACK ERROR:", error);
+
+    return res.status(500).json({
+      message: "OAuth callback failed",
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 });
 
