@@ -29,8 +29,11 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
 }
 
 export function isPremium(user: { email: string; subscriptionEndsAt: Date | null }) {
-  if (env.DEV_PREMIUM_EMAIL && user.email.toLowerCase() === env.DEV_PREMIUM_EMAIL.toLowerCase()) {
-    return true;
+  if (env.DEV_PREMIUM_EMAIL) {
+    const premiumEmails = env.DEV_PREMIUM_EMAIL.split(",").map(e => e.trim().toLowerCase());
+    if (premiumEmails.includes(user.email.toLowerCase())) {
+      return true;
+    }
   }
   if (!user.subscriptionEndsAt) return false;
   return user.subscriptionEndsAt.getTime() > Date.now();

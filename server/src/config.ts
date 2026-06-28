@@ -22,7 +22,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
-  /** Local dev: grant premium to this Google account email (no Stripe). Leave empty in production. */
+  /** Local dev: grant premium to one or more Google account emails (no Stripe). Separate multiple emails with commas. Leave empty in production. */
   DEV_PREMIUM_EMAIL: z.string().optional(),
 });
 
