@@ -854,6 +854,18 @@ youtubeRouter.post("/resumable/upload", requireAuth, async (req: AuthedRequest, 
     });
 
     // Pipe raw incoming request stream to Google request PUT stream
+    console.log("upload started");
+    console.log("content length =", contentLength);
+
+   let bytes = 0;
+
+  req.on("data", (chunk) => {
+  bytes += chunk.length;
+});
+
+req.on("end", () => {
+  console.log("received bytes =", bytes);
+});
     req.pipe(googleReq);
 
   } catch (err) {
