@@ -12,6 +12,7 @@ import { ReportPage } from "./pages/ReportPage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { SplashOverlay } from "./components/SplashOverlay";
+import { TermsPage } from "./pages/TermsPage";  
 
 function RequireAuth() {
   const { me, loading } = useAuth();
@@ -45,6 +46,7 @@ export function App() {
             <Route path="analysis" element={<AnalysisPage />} />
             <Route path="report" element={<ReportPage />} />
             <Route path="subscription" element={<SubscriptionPage />} />
+            <Route path="terms" element={<TermsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
