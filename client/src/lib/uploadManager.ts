@@ -114,7 +114,7 @@ class UploadManager {
     }
 
     // 1. Initialize resumable upload on backend
-    const init = await api<{ uploadUrl: string; uploadSessionId: string }>("/api/youtube/resumable/init", {
+    const init = await api<{ uploadUrl: string; accessToken: string; uploadSessionId: string }>("/api/youtube/resumable/init", {
       method: "POST",
       json: {
         publishToken: args.token,
@@ -143,21 +143,18 @@ class UploadManager {
       eta: "",
     };
 
-    // 2. Perform the upload stream directly to server via XHR
+    // 2. Upload video bytes DIRECTLY to YouTube's resumable upload URL.
+    // This bypasses the server, avoiding body-parser issues, memory pressure,
+    // and network double-hop latency. Only the init + confirm go through our API.
     const xhr = new XMLHttpRequest();
     newSession.xhr = xhr;
     this.sessions = [newSession, ...this.sessions];
     this.notify();
 
-    xhr.open("POST", "/api/youtube/resumable/upload");
-    xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.setRequestHeader("x-upload-url", init.uploadUrl);
-    xhr.setRequestHeader("x-content-type", args.file.type || "video/*");
-    xhr.setRequestHeader("x-title", args.title);
-    xhr.setRequestHeader("x-video-type", args.type);
-    xhr.setRequestHeader("x-upload-session-id", init.uploadSessionId);
-    xhr.setRequestHeader("content-length", String(args.file.size));
-
+    xhr.open("PUT", init.uploadUrl);
+    xhr.setRequestHeader("Authorization", `Bearer ${init.accessToken}`);
+    xhr.setRequestHeader("Content-Type", args.file.type || "video/*");
+    xhr.setRequestHeader("Content-Range", `bytes 0-${args.file.size - 1}/${args.file.size}`);
     const startTime = Date.now();
 
     xhr.upload.onprogress = (event) => {
@@ -217,16 +214,16 @@ class UploadManager {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
           const res = JSON.parse(xhr.responseText);
-          if (res && res.videoId) {
-            finishUpload(res.videoId).catch(() => {});
+          if (res && res.id) {
+            finishUpload(res.id).catch(() => {});
           } else {
             newSession.uploadStatus = "failed";
-            newSession.error = "Missing video ID in response";
+            newSession.error = "Missing video ID in YouTube response";
             this.notify();
           }
         } catch {
           newSession.uploadStatus = "failed";
-          newSession.error = "Failed to parse server response";
+          newSession.error = "Failed to parse YouTube response";
           this.notify();
         }
       } else {
@@ -283,3 +280,4 @@ class UploadManager {
 }
 
 export const uploadManager = new UploadManager();
+

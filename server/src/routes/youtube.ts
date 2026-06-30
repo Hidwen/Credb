@@ -682,7 +682,7 @@ youtubeRouter.post("/resumable/init", requireAuth, async (req: AuthedRequest, re
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json; charset=UTF-8",
-        "X-Upload-Content-Length": "-1",
+        // X-Upload-Content-Length omitted — client sends actual size directly to YouTube
         "X-Upload-Content-Type": "video/*",
       },
       body: JSON.stringify(body),
@@ -713,6 +713,7 @@ youtubeRouter.post("/resumable/init", requireAuth, async (req: AuthedRequest, re
 
     return res.json({
       uploadUrl,
+      accessToken: token,
       uploadSessionId,
       videoResource: body,
       status: "uploading",

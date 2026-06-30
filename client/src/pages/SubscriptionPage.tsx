@@ -28,7 +28,7 @@ export function SubscriptionPage() {
   async function checkout(mode: "monthly" | "yearly") {
     const r = await api<{ url: string | null }>("/api/billing/checkout", { method: "POST", json: { mode } });
     if (r.url) window.location.href = r.url;
-    else setNote("Stripe checkout could not start. Verify STRIPE_SECRET_KEY and price IDs in server/.env.");
+    else setNote("Stripe checkout could not start. ");
   }
 
   return (

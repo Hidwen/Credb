@@ -20,11 +20,6 @@ app.use(
 );
 app.use(cookieParser());
 app.post("/api/billing/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
-// YouTube resumable uploads are binary; declare before global body parsers to ensure raw streaming.
-app.post(
-  "/api/youtube/resumable/upload",
-  (req, res, next) => next(),
-);
 // Default JSON body limit
 app.use(express.json({ limit: "12mb" }));
 
