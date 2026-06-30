@@ -82,11 +82,6 @@ export function SubscriptionPage() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-white/10 bg-black/20 p-5 text-xs leading-relaxed text-slate-500">
-        Configure Stripe CLI or Dashboard webhooks pointing to{" "}
-        <code className="font-mono text-cyan-200">/api/billing/webhook</code> with signing secret in{" "}
-        <code className="font-mono text-cyan-200">STRIPE_WEBHOOK_SECRET</code>. See ENV_KEYS.md.
-      </div>
     </div>
   );
 }
