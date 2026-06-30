@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { api } from "../lib/api";
 
 type Props = {
@@ -17,20 +17,26 @@ export function CpinModal({ open, onClose, onVerified }: Props) {
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [lockoutTimeLeft, setLockoutTimeLeft] = useState(0);
 
-  // OTP modes/states
-  const [mode, setMode] = useState<"verify" | "otp-reset">("verify");
+  // OTP and resetting states
   const [otp, setOtp] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [otpSentAt, setOtpSentAt] = useState<number | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [otpStatus, setOtpStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [otpStatusMsg, setOtpStatusMsg] = useState<string | null>(null);
+  const [showOtpFields, setShowOtpFields] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    // reset states when opening
     setPin("");
     setErr(null);
-    setMode("verify");
+    setOtp("");
+    setNewPin("");
+    setConfirmPin("");
+    setShowOtpFields(false);
+    setOtpStatus("idle");
+    setOtpStatusMsg(null);
   }, [open]);
 
   // Lockout timer
@@ -107,24 +113,19 @@ export function CpinModal({ open, onClose, onVerified }: Props) {
     }
   }
 
-  async function forgot() {
-    setBusy(true);
-    setErr(null);
+  async function sendOtp() {
+    setOtpStatus("sending");
+    setOtpStatusMsg("Sending OTP to your email...");
     try {
       await api("/api/auth/cpin/forgot", { method: "POST" });
       setOtpSentAt(Date.now());
-      setMode("otp-reset");
-      setErr("OTP sent to your Google email.");
+      setOtpStatus("sent");
+      setOtpStatusMsg("OTP sent successfully!");
+      setShowOtpFields(true);
     } catch (err: any) {
-      if (err.status === 429) {
-        const data = err.body || {};
-        setErr(data.message || "Too many requests. Please wait.");
-        setMode("otp-reset");
-      } else {
-        setErr("Could not request OTP reset right now.");
-      }
-    } finally {
-      setBusy(false);
+      setOtpStatus("error");
+      const data = err.body || {};
+      setOtpStatusMsg(data.message || "Could not send OTP. Verify server SMTP settings.");
     }
   }
 
@@ -144,11 +145,13 @@ export function CpinModal({ open, onClose, onVerified }: Props) {
         method: "POST",
         json: { otp, newPin },
       });
-      setErr("C-PIN reset successfully. Enter your new C-PIN to verify.");
-      setMode("verify");
+      setErr(null);
+      setOtpStatusMsg("C-PIN reset successfully! You can verify with your new PIN now.");
       setOtp("");
       setNewPin("");
       setConfirmPin("");
+      setShowOtpFields(false);
+      setOtpStatus("idle");
     } catch (err: any) {
       const data = err.body || {};
       setErr(data.message || "Incorrect OTP or invalid PIN.");
@@ -159,135 +162,133 @@ export function CpinModal({ open, onClose, onVerified }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[var(--color-elevated)] p-5 shadow-2xl">
-        {mode === "verify" ? (
-          <>
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <div className="text-sm font-semibold text-white">Confirm with C-PIN</div>
-                <div className="text-xs text-slate-400">Publishing is blocked until your PIN is correct.</div>
-              </div>
-              <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-white/10">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            
-            {lockoutTimeLeft > 0 ? (
-              <div className="mb-4 text-center py-4 bg-red-500/10 border border-red-500/20 rounded-xl">
-                <div className="text-sm font-semibold text-red-400">Security Lockout Active</div>
-                <div className="text-xs text-slate-300 mt-1">Please wait {lockoutTimeLeft}s before trying again.</div>
-              </div>
-            ) : (
-              <input
-                inputMode="numeric"
-                maxLength={4}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                placeholder="••••"
-                className="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-center font-mono text-2xl tracking-[0.4em] outline-none ring-cyan-400/40 focus:ring-2"
-              />
-            )}
-            
-            {err && <p className="mb-3 text-xs text-amber-300">{err}</p>}
-            
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                disabled={busy || lockoutTimeLeft > 0}
-                onClick={() => void verify()}
-                className="w-full rounded-xl bg-cyan-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-50"
-              >
-                Verify &amp; continue
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void forgot()}
-                className="w-full rounded-xl border border-white/10 py-2 text-xs text-slate-300 hover:bg-white/5"
-              >
-                Forgot C-PIN — reset with OTP
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <div className="text-sm font-semibold text-white">Reset C-PIN with OTP</div>
-                <div className="text-xs text-slate-400">Enter the 6-digit OTP sent to your email.</div>
-              </div>
-              <button type="button" onClick={() => { setMode("verify"); setErr(null); }} className="rounded-lg p-1 text-slate-400 hover:bg-white/10">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[var(--color-elevated)] p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <div className="text-sm font-semibold text-white">Confirm with C-PIN</div>
+            <div className="text-xs text-slate-400">Publishing is blocked until your PIN is correct.</div>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-white/10">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
 
-            <div className="space-y-3 mb-3">
+        {/* Section 1: Standard C-PIN verification */}
+        {lockoutTimeLeft > 0 ? (
+          <div className="mb-4 text-center py-4 bg-red-500/10 border border-red-500/20 rounded-xl">
+            <div className="text-sm font-semibold text-red-400">Security Lockout Active</div>
+            <div className="text-xs text-slate-300 mt-1">Please wait {lockoutTimeLeft}s before trying again.</div>
+          </div>
+        ) : (
+          <input
+            inputMode="numeric"
+            maxLength={4}
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            placeholder="••••"
+            className="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-3 text-center font-mono text-2xl tracking-[0.4em] outline-none ring-cyan-400/40 focus:ring-2"
+          />
+        )}
+
+        {err && <p className="mb-3 text-xs text-amber-300">{err}</p>}
+
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={busy || lockoutTimeLeft > 0}
+            onClick={() => void verify()}
+            className="w-full rounded-xl bg-cyan-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-50"
+          >
+            Verify &amp; continue
+          </button>
+        </div>
+
+        <hr className="my-4 border-white/5" />
+
+        {/* Section 2: OTP triggers and actions */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-slate-400">Forgot C-PIN?</span>
+            <button
+              type="button"
+              disabled={otpStatus === "sending" || resendCooldown > 0}
+              onClick={() => void sendOtp()}
+              className="text-xs text-cyan-300 font-semibold hover:underline disabled:opacity-50 disabled:hover:no-underline"
+            >
+              {otpStatus === "sending" ? (
+                <span className="flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Sending...
+                </span>
+              ) : resendCooldown > 0 ? (
+                `Resend in ${resendCooldown}s`
+              ) : (
+                "Send OTP to Email"
+              )}
+            </button>
+          </div>
+
+          {otpStatusMsg && (
+            <p
+              className={`text-xs p-2 rounded-lg ${
+                otpStatus === "error"
+                  ? "bg-red-500/10 text-red-300 border border-red-500/25"
+                  : otpStatus === "sent"
+                  ? "bg-emerald-500/10 text-emerald-300 border border-emerald-500/25"
+                  : "bg-white/5 text-slate-300"
+              }`}
+            >
+              {otpStatusMsg}
+            </p>
+          )}
+
+          {/* Section 3: OTP inputs (collapsible) */}
+          {showOtpFields && (
+            <div className="pt-2 border-t border-white/5 space-y-3">
+              <div className="text-xs font-semibold text-cyan-200">Reset C-PIN Form</div>
               <div>
-                <label className="text-xs text-slate-400">6-Digit OTP</label>
+                <label className="text-[10px] uppercase tracking-wider text-slate-400">6-Digit OTP</label>
                 <input
                   inputMode="numeric"
                   maxLength={6}
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                   placeholder="000000"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-center font-mono text-lg tracking-[0.3em] outline-none ring-cyan-400/40 focus:ring-2"
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-center font-mono text-lg tracking-[0.2em] outline-none focus:ring-1 focus:ring-cyan-400"
                 />
               </div>
               <div>
-                <label className="text-xs text-slate-400">New 4-Digit C-PIN</label>
+                <label className="text-[10px] uppercase tracking-wider text-slate-400">New 4-Digit C-PIN</label>
                 <input
                   inputMode="numeric"
                   maxLength={4}
                   value={newPin}
                   onChange={(e) => setNewPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                   placeholder="••••"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-center font-mono text-lg tracking-[0.3em] outline-none ring-cyan-400/40 focus:ring-2"
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-center font-mono text-lg tracking-[0.2em] outline-none focus:ring-1 focus:ring-cyan-400"
                 />
               </div>
               <div>
-                <label className="text-xs text-slate-400">Confirm New C-PIN</label>
+                <label className="text-[10px] uppercase tracking-wider text-slate-400">Confirm New C-PIN</label>
                 <input
                   inputMode="numeric"
                   maxLength={4}
                   value={confirmPin}
                   onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
                   placeholder="••••"
-                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-center font-mono text-lg tracking-[0.3em] outline-none ring-cyan-400/40 focus:ring-2"
+                  className="mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-center font-mono text-lg tracking-[0.2em] outline-none focus:ring-1 focus:ring-cyan-400"
                 />
               </div>
-            </div>
-
-            {err && <p className="mb-3 text-xs text-amber-300">{err}</p>}
-
-            <div className="flex flex-col gap-2">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleResetWithOtp()}
-                className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 py-2.5 text-sm font-semibold text-slate-950"
+                className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 py-2 text-xs font-semibold text-slate-950 hover:opacity-90 disabled:opacity-50"
               >
-                Reset C-PIN
+                Reset &amp; Save C-PIN
               </button>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy || resendCooldown > 0}
-                  onClick={() => void forgot()}
-                  className="flex-1 rounded-xl border border-white/10 py-2 text-xs text-slate-300 hover:bg-white/5 disabled:opacity-50"
-                >
-                  {resendCooldown > 0 ? `Resend (${resendCooldown}s)` : "Resend OTP"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setMode("verify"); setErr(null); }}
-                  className="flex-1 rounded-xl border border-white/10 py-2 text-xs text-slate-300 hover:bg-white/5"
-                >
-                  Cancel
-                </button>
-              </div>
             </div>
-          </>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

@@ -149,11 +149,17 @@ authRouter.post("/cpin/forgot", requireAuth, async (req: AuthedRequest, res) => 
     },
   });
 
-  await sendMail(
+  const mailResult = await sendMail(
     req.user!.email,
     "CreDB — C-PIN Reset OTP",
     `Your 6-digit OTP to reset your C-PIN is: ${otp}\n\nThis OTP is valid for 10 minutes.`,
   );
+  if (mailResult.skipped) {
+    return res.status(500).json({
+      error: "smtp_error",
+      message: `Could not send OTP email: ${mailResult.error || "SMTP not configured"}`,
+    });
+  }
   res.json({ ok: true, message: "OTP sent to your Google email." });
 });
 
