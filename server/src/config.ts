@@ -24,6 +24,8 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().optional(),
   /** Local dev: grant premium to one or more Google account emails (no Stripe). Separate multiple emails with commas. Leave empty in production. */
   DEV_PREMIUM_EMAIL: z.string().optional(),
+  PRICE_MONTHLY_USD: z.coerce.number().default(11),
+  PRICE_YEARLY_USD: z.coerce.number().default(120),
 });
 
 

@@ -129,23 +129,127 @@ authRouter.post("/cpin/change", requireAuth, async (req: AuthedRequest, res) => 
 });
 
 authRouter.post("/cpin/forgot", requireAuth, async (req: AuthedRequest, res) => {
-  const newPin = generateRandomCpin();
-  const hash = await hashCpin(newPin);
-  await prisma.user.update({ where: { id: req.userId! }, data: { cpinHash: hash } });
+  if (req.user!.cpinOtpSentAt) {
+    const diff = Date.now() - req.user!.cpinOtpSentAt.getTime();
+    if (diff < 60000) {
+      const waitSec = Math.ceil((60000 - diff) / 1000);
+      return res.status(429).json({ error: "rate_limit", message: `Please wait ${waitSec} seconds to request a new OTP.` });
+    }
+  }
+
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+  await prisma.user.update({
+    where: { id: req.userId! },
+    data: {
+      cpinOtp: otp,
+      cpinOtpExpiresAt: otpExpiresAt,
+      cpinOtpSentAt: new Date(),
+    },
+  });
+
   await sendMail(
     req.user!.email,
-    "CreDB — your new C-PIN",
-    `Your new 4-digit C-PIN is: ${newPin}\n\nUse it to confirm publishes. You can change it in account settings after signing in.`,
+    "CreDB — C-PIN Reset OTP",
+    `Your 6-digit OTP to reset your C-PIN is: ${otp}\n\nThis OTP is valid for 10 minutes.`,
   );
-  res.json({ ok: true, message: "If email is configured, a new C-PIN was sent to your Google email." });
+  res.json({ ok: true, message: "OTP sent to your Google email." });
+});
+
+authRouter.post("/cpin/reset-with-otp", requireAuth, async (req: AuthedRequest, res) => {
+  const schema = z.object({
+    otp: z.string().regex(/^\d{6}$/),
+    newPin: z.string().regex(/^\d{4}$/),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_body" });
+
+  const u = req.user!;
+  if (!u.cpinOtp || !u.cpinOtpExpiresAt || u.cpinOtpExpiresAt.getTime() < Date.now()) {
+    return res.status(400).json({ error: "otp_expired_or_not_found", message: "OTP is expired or not requested." });
+  }
+
+  if (u.cpinOtp !== parsed.data.otp) {
+    return res.status(400).json({ error: "invalid_otp", message: "Incorrect OTP." });
+  }
+
+  const hash = await hashCpin(parsed.data.newPin);
+  await prisma.user.update({
+    where: { id: req.userId! },
+    data: {
+      cpinHash: hash,
+      cpinOtp: null,
+      cpinOtpExpiresAt: null,
+      cpinAttempts: 0,
+      cpinLockedUntil: null,
+      cpinLockoutDuration: 60000,
+    },
+  });
+
+  res.json({ ok: true, message: "C-PIN reset successfully." });
 });
 
 authRouter.post("/cpin/verify-publish", requireAuth, async (req: AuthedRequest, res) => {
+  const u = req.user!;
+  if (u.cpinLockedUntil && u.cpinLockedUntil.getTime() > Date.now()) {
+    const remainMs = u.cpinLockedUntil.getTime() - Date.now();
+    return res.status(423).json({
+      error: "locked_out",
+      lockedUntil: u.cpinLockedUntil.toISOString(),
+      remainMs,
+      message: `Locked out. Try again in ${Math.ceil(remainMs / 1000)} seconds.`,
+    });
+  }
+
   const schema = z.object({ pin: z.string().regex(/^\d{4}$/) });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "invalid_pin" });
-  const ok = await verifyCpin(parsed.data.pin, req.user!.cpinHash);
-  if (!ok) return res.status(403).json({ error: "wrong_pin" });
+
+  const ok = await verifyCpin(parsed.data.pin, u.cpinHash);
+  if (!ok) {
+    const nextAttempts = u.cpinAttempts + 1;
+    if (nextAttempts >= 5) {
+      const lockoutDuration = u.cpinLockoutDuration;
+      const lockedUntil = new Date(Date.now() + lockoutDuration);
+      const nextDuration = lockoutDuration * 2;
+      await prisma.user.update({
+        where: { id: req.userId! },
+        data: {
+          cpinAttempts: 0,
+          cpinLockedUntil: lockedUntil,
+          cpinLockoutDuration: nextDuration,
+        },
+      });
+      return res.status(423).json({
+        error: "locked_out",
+        lockedUntil: lockedUntil.toISOString(),
+        remainMs: lockoutDuration,
+        message: `Too many failed attempts. Locked out for ${lockoutDuration / 1000} seconds.`,
+      });
+    } else {
+      await prisma.user.update({
+        where: { id: req.userId! },
+        data: { cpinAttempts: nextAttempts },
+      });
+      return res.status(403).json({
+        error: "wrong_pin",
+        attemptsRemaining: 5 - nextAttempts,
+        message: `Incorrect C-PIN. ${5 - nextAttempts} attempts remaining.`,
+      });
+    }
+  }
+
+  // Success: reset attempts and lockouts
+  await prisma.user.update({
+    where: { id: req.userId! },
+    data: {
+      cpinAttempts: 0,
+      cpinLockedUntil: null,
+      cpinLockoutDuration: 60000,
+    },
+  });
+
   const publishToken = jwt.sign({ sub: req.userId!, p: "publish" }, env.JWT_SECRET, { expiresIn: "3m" });
   res.json({ ok: true, publishToken });
 });

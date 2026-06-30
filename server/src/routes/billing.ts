@@ -26,7 +26,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     const session = event.data.object as Stripe.Checkout.Session;
     const userId = session.metadata?.userId;
     const tier = session.metadata?.tier;
-    if (userId && session.mode === "payment" && (tier === "monthly" || tier === "yearly")) {
+    if (userId && session.mode === "payment" && (tier === "monthly" || tier === "yearly") && session.payment_status === "paid") {
       const user = await prisma.user.findUnique({ where: { id: userId } });
       if (user) {
         const now = Date.now();
@@ -51,6 +51,59 @@ function stripe() {
   return new Stripe(env.STRIPE_SECRET_KEY);
 }
 
+interface PriceCache {
+  monthlyUsd: number;
+  yearlyUsd: number;
+  expiresAt: number;
+}
+
+let priceCache: PriceCache | null = null;
+
+async function getDisplayPrices(): Promise<{ monthlyUsd: number; yearlyUsd: number }> {
+  const fallback = {
+    monthlyUsd: env.PRICE_MONTHLY_USD,
+    yearlyUsd: env.PRICE_YEARLY_USD,
+  };
+
+  const s = stripe();
+  if (!s) return fallback;
+
+  if (priceCache && priceCache.expiresAt > Date.now()) {
+    return {
+      monthlyUsd: priceCache.monthlyUsd,
+      yearlyUsd: priceCache.yearlyUsd,
+    };
+  }
+
+  try {
+    let monthlyUsd = env.PRICE_MONTHLY_USD;
+    let yearlyUsd = env.PRICE_YEARLY_USD;
+
+    if (env.STRIPE_PRICE_MONTHLY) {
+      const p = await s.prices.retrieve(env.STRIPE_PRICE_MONTHLY);
+      if (p.unit_amount) {
+        monthlyUsd = p.unit_amount / 100;
+      }
+    }
+    if (env.STRIPE_PRICE_YEARLY) {
+      const p = await s.prices.retrieve(env.STRIPE_PRICE_YEARLY);
+      if (p.unit_amount) {
+        yearlyUsd = p.unit_amount / 100;
+      }
+    }
+
+    priceCache = {
+      monthlyUsd,
+      yearlyUsd,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    };
+    return { monthlyUsd, yearlyUsd };
+  } catch (err) {
+    console.error("[billing] Error fetching Stripe Price info, using env fallbacks:", err);
+    return fallback;
+  }
+}
+
 billingRouter.post("/checkout", requireAuth, async (req: AuthedRequest, res) => {
   const s = stripe();
   if (!s) return res.status(503).json({ error: "stripe_not_configured" });
@@ -63,8 +116,8 @@ billingRouter.post("/checkout", requireAuth, async (req: AuthedRequest, res) => 
     await prisma.user.update({ where: { id: req.user!.id }, data: { stripeCustomerId: customerId } });
   }
 
-  const monthlyAmount = 1100;
-  const yearlyAmount = 12000;
+  const monthlyAmount = Math.round(env.PRICE_MONTHLY_USD * 100);
+  const yearlyAmount = Math.round(env.PRICE_YEARLY_USD * 100);
   const usePriceId = mode === "yearly" ? env.STRIPE_PRICE_YEARLY : env.STRIPE_PRICE_MONTHLY;
 
   const session = await s.checkout.sessions.create({
@@ -97,9 +150,10 @@ billingRouter.post("/checkout", requireAuth, async (req: AuthedRequest, res) => 
 
 billingRouter.get("/status", requireAuth, async (req: AuthedRequest, res) => {
   const u = req.user!;
+  const prices = await getDisplayPrices();
   res.json({
     premium: isPremium(u),
     subscriptionEndsAt: u.subscriptionEndsAt,
-    prices: { monthlyUsd: 11, yearlyUsd: 120 },
+    prices,
   });
 });

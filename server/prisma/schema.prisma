@@ -20,6 +20,12 @@ model User {
   youtubeChannelThumb String?
   stripeCustomerId    String?
   subscriptionEndsAt  DateTime?
+  cpinOtp             String?
+  cpinOtpExpiresAt    DateTime?
+  cpinOtpSentAt       DateTime?
+  cpinAttempts        Int       @default(0)
+  cpinLockedUntil     DateTime?
+  cpinLockoutDuration Int       @default(60000)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
