@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "description": "Creator Dashboard (CreDB) — solo creator publishing & analytics",
+  "engines": {
+    "node": "20.x"
+  },
   "scripts": {
     "postinstall": "echo Vercel frontend build",
     "db:generate": "npm run db:generate --workspace server",
