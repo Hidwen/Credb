@@ -323,8 +323,12 @@ youtubeRouter.get("/oauth/callback", async (req, res) => {
     });
 
     return res.redirect(`${env.CLIENT_ORIGIN}/link?youtube=linked`);
-  } catch {
-    return res.redirect(`${env.CLIENT_ORIGIN}/link?youtube=error`);
+  } catch (err: any) {
+  console.error("[youtube callback] FULL ERROR");
+  console.error(err);
+  console.error(err?.response?.data);
+
+  return res.redirect(`${env.CLIENT_ORIGIN}/link?youtube=error`);
   }
 });
 
@@ -399,9 +403,14 @@ youtubeRouter.get("/videos", requireAuth, async (req: AuthedRequest, res) => {
       }) ?? [];
 
     return res.json({ items, source: "youtube" });
-  } catch (err) {
-    console.error("[youtube] videos list failed:", err);
-    return res.status(502).json({ error: "failed_to_list_videos" });
+  } catch (err: any) {
+  console.error("[youtube videos] FULL ERROR");
+  console.error(err);
+  console.error(err?.response?.data);
+
+  return res.status(502).json({
+    error: "failed_to_list_videos"
+  });
   }
 });
 
