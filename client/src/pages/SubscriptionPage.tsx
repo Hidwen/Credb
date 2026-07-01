@@ -19,7 +19,7 @@ export function SubscriptionPage() {
     void api<Status>("/api/billing/status").then(setStatus);
     if (params.get("success"))
       setNote(
-        "Payment received. Premium activates when Stripe sends checkout.session.completed to your webhook (see ENV_KEYS.md).",
+        "Payment received. Please wait for few seconds to activate the Premium.",
       );
     if (params.get("canceled")) setNote("Checkout canceled.");
     if (params.get("reason") === "thiva") setNote("Thiva is included with Premium.");
@@ -36,8 +36,8 @@ export function SubscriptionPage() {
       <div>
         <h1 className="text-2xl font-semibold text-white">Subscription</h1>
         <p className="mt-1 text-sm text-slate-400">
-          Time-based access. Renewals are manual — Stripe will not auto-charge unless you enable that in the Dashboard
-          later. Expiry is enforced using server clock and webhook updates.
+          Your subscription has been recorded and it will expire according to the plan you purchased. You can renew your subscription at any time.
+          And Credb doesnt charge automatically, you will be notified before your subscription expires.
         </p>
       </div>
       {note && <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-50">{note}</div>}
@@ -50,7 +50,7 @@ export function SubscriptionPage() {
             <span className="font-mono text-white">
               {new Date(status.subscriptionEndsAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
             </span>
-            . When the period ends, premium routes return 402 until you purchase again.
+            . When the period ends, Premium features will be disabled. You can renew your subscription at any time.
           </p>
         </div>
       ) : (
