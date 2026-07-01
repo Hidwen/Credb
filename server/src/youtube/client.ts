@@ -2,8 +2,20 @@ import { google } from "googleapis";
 import { env } from "../config.js";
 
 export function youtubeOAuthClient(refreshToken: string) {
-  const client = new google.auth.OAuth2(env.YOUTUBE_CLIENT_ID, env.YOUTUBE_CLIENT_SECRET);
-  client.setCredentials({ refresh_token: refreshToken });
+  console.log("YT_CLIENT_ID exists:", !!env.YOUTUBE_CLIENT_ID);
+  console.log("YT_CLIENT_SECRET exists:", !!env.YOUTUBE_CLIENT_SECRET);
+  console.log("Refresh token exists:", !!refreshToken);
+  console.log("Refresh token length:", refreshToken?.length);
+
+  const client = new google.auth.OAuth2(
+    env.YOUTUBE_CLIENT_ID,
+    env.YOUTUBE_CLIENT_SECRET
+  );
+
+  client.setCredentials({
+    refresh_token: refreshToken,
+  });
+
   return client;
 }
 
