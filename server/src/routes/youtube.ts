@@ -300,7 +300,7 @@ youtubeRouter.get("/oauth/callback", async (req, res) => {
     const oauth2Client = new google.auth.OAuth2(
       env.YOUTUBE_CLIENT_ID,
       env.YOUTUBE_CLIENT_SECRET,
-      `https://server-production-ff4f.up.railway.app/api/youtube/oauth/callback`,
+      `https://server-production-9bd3.up.railway.app/api/youtube/oauth/callback`,
     );
 
     const { tokens } = await oauth2Client.getToken(code);
