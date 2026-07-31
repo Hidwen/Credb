@@ -270,7 +270,7 @@ youtubeRouter.get("/authorize", requireAuth, (req: AuthedRequest, res) => {
   const state = signYoutubeState(req.userId!);
   const params = new URLSearchParams({
     client_id: env.YOUTUBE_CLIENT_ID,
-    redirect_uri: `https://server-production-ff4f.up.railway.app/api/youtube/oauth/callback`,
+    redirect_uri: `https://server-production-9bd3.up.railway.app/api/youtube/oauth/callback`,
     response_type: "code",
     access_type: "offline",
     prompt: "consent",
