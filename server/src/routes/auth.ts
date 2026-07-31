@@ -40,7 +40,7 @@ authRouter.get("/google/callback", async (req, res) => {
         code,
         client_id: env.GOOGLE_CLIENT_ID!,
         client_secret: env.GOOGLE_CLIENT_SECRET!,
-        redirect_uri: `https://server-production-ff4f.up.railway.app/api/auth/google/callback`,
+        redirect_uri: `https://server-production-9bd3.up.railway.app/api/auth/google/callback`,
         grant_type: "authorization_code",
       }),
     });
