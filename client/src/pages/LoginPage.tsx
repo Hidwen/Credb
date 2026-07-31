@@ -24,7 +24,7 @@ export function LoginPage() {
           type="button"
           className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-semibold text-slate-900 hover:bg-slate-100"
           onClick={() => {
-            window.location.href = "https://server-production-ff4f.up.railway.app/api/auth/google";
+            window.location.href = "https://server-production-9bd3.up.railway.app/api/auth/google";
           }}
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden>
