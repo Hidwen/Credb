@@ -20,7 +20,7 @@ authRouter.get("/google", (req, res) => {
   }
   const params = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
-    redirect_uri: `https://server-production-ff4f.up.railway.app/api/auth/google/callback`,
+    redirect_uri: `https://server-production-9bd3.up.railway.app/api/auth/google/callback`,
     response_type: "code",
     scope: ["openid", "email", "profile"].join(" "),
     access_type: "offline",
