@@ -23,6 +23,8 @@ model User {
   subscriptionTxId    String?
   trialPurchasedAt    DateTime?
   nowPaymentsPaymentId String?
+  thivaFreeDailyCount Int       @default(0)
+  thivaFreeDailyResetAt DateTime?
   cpinOtp             String?
   cpinOtpExpiresAt    DateTime?
   cpinOtpSentAt       DateTime?

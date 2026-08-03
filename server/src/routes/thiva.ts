@@ -2,6 +2,7 @@ import { Router } from "express";
 import { env } from "../config.js";
 import { requireAuth, isPremium, type AuthedRequest } from "../middleware/auth.js";
 import { generateChatReply, getLatestAnalyticsSnapshot, shouldBlockThivaMessage } from "../services/nvidiaThiva.js";
+import { prisma } from "../db.js";
 
 export const thivaRouter = Router();
 
@@ -31,10 +32,6 @@ function compactSnapshotSummary(snapshot: any, videoSnapshot: any, fallback: str
 }
 
 thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
-  if (!isPremium(req.user!)) {
-    return res.status(402).json({ error: "premium_required", assistant: "Thiva" });
-  }
-
   const messages = (req.body?.messages ?? []) as { role: string; content: string }[];
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: "messages_required" });
@@ -46,6 +43,29 @@ thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
       error: "thiva_message_blocked",
       reply: "That request is outside Thiva's scope. Please ask about content strategy, analytics, titles, thumbnails, or channel growth.",
       warning: "Repeated misuse can lead to account restrictions.",
+    });
+  }
+
+  const premium = isPremium(req.user!);
+  if (!premium) {
+    const now = new Date();
+    const resetAt = req.user!.thivaFreeDailyResetAt;
+    const freshWindow = !resetAt || resetAt.getTime() <= now.getTime();
+    const count = freshWindow ? 0 : req.user!.thivaFreeDailyCount;
+    if (count >= 3) {
+      const nextReset = resetAt && resetAt.getTime() > now.getTime() ? resetAt : new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      return res.status(429).json({
+        error: "thiva_daily_limit_reached",
+        reply: "You have used today's 3 free Thiva messages. Please come back tomorrow or upgrade for more access.",
+        resetAt: nextReset.toISOString(),
+      });
+    }
+    await prisma.user.update({
+      where: { id: req.user!.id },
+      data: {
+        thivaFreeDailyCount: count + 1,
+        thivaFreeDailyResetAt: freshWindow ? new Date(now.getTime() + 24 * 60 * 60 * 1000) : resetAt ?? new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      },
     });
   }
 
@@ -65,7 +85,7 @@ thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
     "No compact analytics snapshot is available yet. If the user asks about analytics, explain that analytics may still be syncing and suggest opening Analysis or Report once.";
 
   try {
-    if (!env.NVIDIA_API_KEY) {
+    if (!env.NVIDIA_API_KEY && !env.NVIDIA_API_KEY_2 && !env.NVIDIA_API_KEY_3 && !env.NVIDIA_API_KEY_4 && !env.NVIDIA_API_KEY_5) {
       return res.status(503).json({ error: "nvidia_not_configured", reply: safeReplyForFailure() });
     }
 

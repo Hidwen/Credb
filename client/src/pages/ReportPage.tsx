@@ -9,6 +9,8 @@ type ChannelReport = {
   growth: string;
   improvements: string[];
   source?: string;
+  cached?: boolean;
+  generatedAt?: string;
   report?: {
     executiveSummary: string;
     recentPerformance: string;
@@ -65,13 +67,13 @@ export function ReportPage() {
 
   if (!me?.premium) {
     return (
-      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-violet-500/30 bg-gradient-to-b from-violet-500/10 to-transparent p-6 text-sm text-violet-100 shadow-xl shadow-violet-500/5 mt-8">
+      <div className="mx-auto mt-8 max-w-lg space-y-4 rounded-2xl border border-violet-500/30 bg-gradient-to-b from-violet-500/10 to-transparent p-6 text-sm text-violet-100 shadow-xl shadow-violet-500/5">
         <div className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-500/20 text-violet-300">
           <Sparkles className="h-6 w-6" />
         </div>
         <h1 className="text-xl font-bold text-white">AI Reports are Premium Only</h1>
-        <p className="text-slate-300 leading-relaxed">
-          Upgrade to unlock Thiva's channel report, recent video performance summary, and content improvement plan.
+        <p className="leading-relaxed text-slate-300">
+          Upgrade to unlock Thiva&apos;s channel report, recent video performance summary, and content improvement plan.
         </p>
         <button
           type="button"
@@ -84,13 +86,15 @@ export function ReportPage() {
     );
   }
 
+  const content = report?.report;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-white">Thiva Channel Report</h1>
           <p className="mt-1 text-sm text-slate-400">
-            A private channel summary built from compact analytics snapshots. Reports are cached for 30 days and only regenerate when you press the button.
+            Generate once, then reuse the cached report for 30 days unless you explicitly refresh it.
           </p>
         </div>
         {lastUpdated && (
@@ -99,6 +103,21 @@ export function ReportPage() {
             Updated {new Date(lastUpdated).toLocaleString()}
           </div>
         )}
+      </div>
+
+      <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-4 md:p-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <div className="text-sm font-semibold text-white">Channel report controls</div>
+          <p className="text-xs text-slate-400">Reports remain cached for 30 days after generation.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void generate()}
+          disabled={generating}
+          className="rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50"
+        >
+          {report ? "Regenerate Channel Report" : "Generate Channel Report"}
+        </button>
       </div>
 
       {loading || generating ? (
@@ -111,94 +130,79 @@ export function ReportPage() {
         </div>
       ) : failed ? (
         <div className="flex items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-5 text-sm text-red-200">
-          <AlertCircle className="h-5 w-5 text-red-400 shrink-0" />
+          <AlertCircle className="h-5 w-5 shrink-0 text-red-400" />
           <div>
             <p className="font-semibold text-white">Report Generation Failed</p>
-            <p className="mt-0.5 text-slate-400 text-xs">Could not synthesize the report right now. Try again shortly.</p>
+            <p className="mt-0.5 text-xs text-slate-400">Could not synthesize the report right now. Try again shortly.</p>
           </div>
         </div>
       ) : !report ? (
-        <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-8 text-center space-y-4">
-          <div className="text-sm text-slate-400">No cached report is available yet.</div>
-          <button
-            type="button"
-            onClick={() => void generate()}
-            className="rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 px-4 py-2 text-sm font-semibold text-slate-950"
-          >
-            Generate Channel Report
-          </button>
+        <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-8 text-center text-sm text-slate-400">
+          No cached report is available yet. Use the button above to generate one.
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-3 items-start">
           <div className="space-y-6 lg:col-span-2">
-            <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6 space-y-3 backdrop-blur shadow-xl">
+            <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6 space-y-3 shadow-xl backdrop-blur">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-400">
                   <BarChart3 className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-semibold text-white uppercase tracking-wider">Executive Summary</h3>
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-white">Executive Summary</h3>
               </div>
-              <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line border-t border-white/5 pt-3">
-                {report.report?.executiveSummary ?? report.summary}
+              <p className="whitespace-pre-line border-t border-white/5 pt-3 text-sm leading-relaxed text-slate-200">
+                {content?.executiveSummary ?? report.summary}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6 space-y-3 backdrop-blur shadow-xl">
+            <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6 space-y-3 shadow-xl backdrop-blur">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400">
                   <TrendingUp className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-semibold text-white uppercase tracking-wider">Recent and Older Videos</h3>
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-white">Recent and Older Videos</h3>
               </div>
-              <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line border-t border-white/5 pt-3">
-                {report.report?.recentPerformance ?? report.growth}
+              <p className="whitespace-pre-line border-t border-white/5 pt-3 text-sm leading-relaxed text-slate-200">
+                {content?.recentPerformance ?? report.growth}
               </p>
-              {report.report?.olderPerformance && (
-                <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
-                  {report.report.olderPerformance}
+              {content?.olderPerformance && (
+                <p className="whitespace-pre-line text-sm leading-relaxed text-slate-300">
+                  {content.olderPerformance}
                 </p>
               )}
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6 space-y-3 backdrop-blur shadow-xl">
+            <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6 space-y-3 shadow-xl backdrop-blur">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
                   <ListChecks className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-semibold text-white uppercase tracking-wider">Analytics Explanation</h3>
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-white">Analytics Explanation</h3>
               </div>
-              <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line border-t border-white/5 pt-3">
-                {report.report?.analyticsExplanation ?? report.growth}
+              <p className="whitespace-pre-line border-t border-white/5 pt-3 text-sm leading-relaxed text-slate-200">
+                {content?.analyticsExplanation ?? report.growth}
               </p>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-cyan-500/20 bg-gradient-to-b from-cyan-500/5 to-transparent p-5 backdrop-blur shadow-2xl space-y-4">
+          <div className="rounded-2xl border border-cyan-500/20 bg-gradient-to-b from-cyan-500/5 to-transparent p-5 shadow-2xl backdrop-blur space-y-4">
             <h3 className="text-sm font-bold text-white">Action Plan</h3>
-            <p className="text-[10px] text-slate-500 font-medium">What Thiva recommends next</p>
+            <p className="text-[10px] font-medium text-slate-500">What Thiva recommends next</p>
             <div className="space-y-3 border-t border-white/5 pt-3">
-              {(report.report?.contentRecommendations ?? report.improvements).map((item) => (
+              {(content?.contentRecommendations ?? report.improvements).map((item) => (
                 <div key={item} className="rounded-xl border border-white/5 bg-black/30 p-3 text-xs text-slate-200">
                   {item}
                 </div>
               ))}
             </div>
-            {report.report?.plan7Day?.length ? (
+            {content?.plan7Day?.length ? (
               <div className="border-t border-white/5 pt-3 space-y-2">
                 <h4 className="text-xs font-semibold text-cyan-200">7 Day Plan</h4>
-                {report.report.plan7Day.map((item) => (
+                {content.plan7Day.map((item) => (
                   <div key={item} className="text-xs text-slate-300">• {item}</div>
                 ))}
               </div>
             ) : null}
-            <button
-              type="button"
-              onClick={() => void generate()}
-              disabled={generating}
-              className="w-full rounded-xl bg-white py-2 text-sm font-semibold text-slate-950 disabled:opacity-50"
-            >
-              Generate Channel Report
-            </button>
           </div>
         </div>
       )}
