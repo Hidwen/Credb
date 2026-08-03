@@ -4,7 +4,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./config.js";
 import { authRouter } from "./routes/auth.js";
-import { billingRouter, handleStripeWebhook } from "./routes/billing.js";
+import { billingRouter } from "./routes/billing.js";
 import { youtubeRouter } from "./routes/youtube.js";
 import { thivaRouter } from "./routes/thiva.js";
 import { analyticsRouter } from "./routes/analytics.js";
@@ -21,7 +21,6 @@ app.use(
   }),
 );
 app.use(cookieParser());
-app.post("/api/billing/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
 // Default JSON body limit
 app.use(express.json({ limit: "12mb" }));
 

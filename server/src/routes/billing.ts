@@ -1,159 +1,146 @@
 import type { Request, Response } from "express";
 import { Router } from "express";
-import Stripe from "stripe";
+import crypto from "crypto";
 import { env } from "../config.js";
 import { requireAuth, isPremium, type AuthedRequest } from "../middleware/auth.js";
 import { prisma } from "../db.js";
 
 export const billingRouter = Router();
 
-export async function handleStripeWebhook(req: Request, res: Response) {
-  const s = stripe();
-  if (!s || !env.STRIPE_WEBHOOK_SECRET) return res.status(503).send("not configured");
-  const sig = req.headers["stripe-signature"];
-  const raw = req.body;
-  if (!sig || (typeof raw !== "string" && !Buffer.isBuffer(raw))) {
-    return res.status(400).send("bad request");
-  }
-  let event: Stripe.Event;
-  try {
-    event = s.webhooks.constructEvent(raw, sig, env.STRIPE_WEBHOOK_SECRET);
-  } catch {
-    return res.status(400).send("invalid signature");
-  }
+type PlanKey = "trial" | "weekly" | "monthly" | "yearly";
 
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    const userId = session.metadata?.userId;
-    const tier = session.metadata?.tier;
-    if (userId && session.mode === "payment" && (tier === "monthly" || tier === "yearly") && session.payment_status === "paid") {
-      const user = await prisma.user.findUnique({ where: { id: userId } });
-      if (user) {
-        const now = Date.now();
-        const currentEnd = user.subscriptionEndsAt?.getTime() ?? 0;
-        const base = currentEnd > now ? currentEnd : now;
-        const days = tier === "yearly" ? 365 : 30;
-        const ends = new Date(base + days * 86400000);
-        await prisma.user.update({
-          where: { id: userId },
-          data: { subscriptionEndsAt: ends },
-        });
-        console.info("[billing] premium extended", { userId, ends });
-      }
-    }
-  }
+const PLAN_DAYS: Record<PlanKey, number> = {
+  trial: 2,
+  weekly: 7,
+  monthly: 30,
+  yearly: 365,
+};
 
-  res.json({ received: true });
+const PLAN_PRICES: Record<PlanKey, number> = {
+  trial: env.PRICE_TRIAL_USD,
+  weekly: env.PRICE_WEEKLY_USD,
+  monthly: env.PRICE_MONTHLY_USD,
+  yearly: env.PRICE_YEARLY_USD,
+};
+
+function nowPaymentsConfigured() {
+  return Boolean(env.NOWPAYMENTS_API_KEY);
 }
 
-function stripe() {
-  if (!env.STRIPE_SECRET_KEY) return null;
-  return new Stripe(env.STRIPE_SECRET_KEY);
+function getIpnUrl() {
+  return `${env.CLIENT_ORIGIN.replace(/\/$/, "")}/api/billing/nowpayments/ipn`;
 }
 
-interface PriceCache {
-  monthlyUsd: number;
-  yearlyUsd: number;
-  expiresAt: number;
+function extendPremiumFromPlan(current: Date | null, plan: PlanKey) {
+  const now = Date.now();
+  const base = current?.getTime() && current.getTime() > now ? current.getTime() : now;
+  return new Date(base + PLAN_DAYS[plan] * 86400000);
 }
 
-let priceCache: PriceCache | null = null;
+async function createNowPaymentsPayment(args: { userId: string; email: string; plan: PlanKey }) {
+  const res = await fetch(env.NOWPAYMENTS_PAY_URL, {
+    method: "POST",
+    headers: {
+      "x-api-key": env.NOWPAYMENTS_API_KEY!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      price_amount: PLAN_PRICES[args.plan],
+      price_currency: "usd",
+      pay_currency: "btc",
+      order_id: `${args.userId}:${args.plan}:${Date.now()}`,
+      order_description: `CreDB ${args.plan} subscription for ${args.email}`,
+      ipn_callback_url: getIpnUrl(),
+    }),
+  });
 
-async function getDisplayPrices(): Promise<{ monthlyUsd: number; yearlyUsd: number }> {
-  const fallback = {
-    monthlyUsd: env.PRICE_MONTHLY_USD,
-    yearlyUsd: env.PRICE_YEARLY_USD,
-  };
-
-  const s = stripe();
-  if (!s) return fallback;
-
-  if (priceCache && priceCache.expiresAt > Date.now()) {
-    return {
-      monthlyUsd: priceCache.monthlyUsd,
-      yearlyUsd: priceCache.yearlyUsd,
-    };
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`nowpayments_http_${res.status}: ${text.slice(0, 400)}`);
   }
+  return (await res.json()) as { payment_id?: string; payment_status?: string; pay_address?: string; pay_amount?: string; pay_currency?: string; payment_url?: string; invoice_url?: string };
+}
 
-  try {
-    let monthlyUsd = env.PRICE_MONTHLY_USD;
-    let yearlyUsd = env.PRICE_YEARLY_USD;
-
-    if (env.STRIPE_PRICE_MONTHLY) {
-      const p = await s.prices.retrieve(env.STRIPE_PRICE_MONTHLY);
-      if (p.unit_amount) {
-        monthlyUsd = p.unit_amount / 100;
-      }
-    }
-    if (env.STRIPE_PRICE_YEARLY) {
-      const p = await s.prices.retrieve(env.STRIPE_PRICE_YEARLY);
-      if (p.unit_amount) {
-        yearlyUsd = p.unit_amount / 100;
-      }
-    }
-
-    priceCache = {
-      monthlyUsd,
-      yearlyUsd,
-      expiresAt: Date.now() + 5 * 60 * 1000,
-    };
-    return { monthlyUsd, yearlyUsd };
-  } catch (err) {
-    console.error("[billing] Error fetching Stripe Price info, using env fallbacks:", err);
-    return fallback;
-  }
+function verifyNowPaymentsSignature(raw: string | Buffer, signature: string | undefined) {
+  if (!env.NOWPAYMENTS_IPN_SECRET) return true;
+  if (!signature) return false;
+  const expected = crypto.createHmac("sha512", env.NOWPAYMENTS_IPN_SECRET).update(raw).digest("hex");
+  return expected === signature;
 }
 
 billingRouter.post("/checkout", requireAuth, async (req: AuthedRequest, res) => {
-  const s = stripe();
-  if (!s) return res.status(503).json({ error: "stripe_not_configured" });
-  const mode = req.body?.mode === "yearly" ? "yearly" : "monthly";
+  if (!nowPaymentsConfigured()) return res.status(503).json({ error: "nowpayments_not_configured" });
+  const plan = (req.body?.plan ?? "monthly") as PlanKey;
+  if (!Object.hasOwn(PLAN_PRICES, plan)) return res.status(400).json({ error: "invalid_plan" });
 
-  let customerId = req.user!.stripeCustomerId;
-  if (!customerId) {
-    const c = await s.customers.create({ email: req.user!.email, metadata: { userId: req.user!.id } });
-    customerId = c.id;
-    await prisma.user.update({ where: { id: req.user!.id }, data: { stripeCustomerId: customerId } });
+  if (plan === "trial") {
+    const user = req.user!;
+    if (user.trialPurchasedAt) return res.status(400).json({ error: "trial_already_used" });
   }
 
-  const monthlyAmount = Math.round(env.PRICE_MONTHLY_USD * 100);
-  const yearlyAmount = Math.round(env.PRICE_YEARLY_USD * 100);
-  const usePriceId = mode === "yearly" ? env.STRIPE_PRICE_YEARLY : env.STRIPE_PRICE_MONTHLY;
+  const payment = await createNowPaymentsPayment({
+    userId: req.user!.id,
+    email: req.user!.email,
+    plan,
+  });
 
-  const session = await s.checkout.sessions.create({
-    mode: "payment",
-    customer: customerId,
-    line_items: usePriceId
-      ? [{ price: usePriceId, quantity: 1 }]
-      : [
-          {
-            price_data: {
-              currency: "usd",
-              product_data: {
-                name: mode === "yearly" ? "CreDB Premium — 12 months" : "CreDB Premium — 30 days",
-                metadata: { app: "creadb" },
-              },
-              unit_amount: mode === "yearly" ? yearlyAmount : monthlyAmount,
-            },
-            quantity: 1,
-          },
-        ],
-    success_url: `${env.CLIENT_ORIGIN}/subscription?success=1`,
-    cancel_url: `${env.CLIENT_ORIGIN}/subscription?canceled=1`,
-    metadata: { userId: req.user!.id, tier: mode },
-    payment_intent_data: {
-      metadata: { userId: req.user!.id, tier: mode },
+  await prisma.user.update({
+    where: { id: req.userId! },
+    data: {
+      nowPaymentsPaymentId: String(payment.payment_id ?? ""),
+      subscriptionPlan: plan,
     },
   });
-  res.json({ url: session.url });
+
+  return res.json({
+    paymentId: payment.payment_id ?? null,
+    paymentUrl: payment.payment_url ?? payment.invoice_url ?? null,
+  });
 });
 
 billingRouter.get("/status", requireAuth, async (req: AuthedRequest, res) => {
   const u = req.user!;
-  const prices = await getDisplayPrices();
   res.json({
     premium: isPremium(u),
     subscriptionEndsAt: u.subscriptionEndsAt,
-    prices,
+    subscriptionPlan: u.subscriptionPlan,
+    trialUsedAt: u.trialPurchasedAt,
+    prices: PLAN_PRICES,
+    configured: nowPaymentsConfigured(),
   });
+});
+
+billingRouter.post("/nowpayments/ipn", async (req: Request, res: Response) => {
+  const raw = typeof req.body === "string" || Buffer.isBuffer(req.body) ? req.body : JSON.stringify(req.body ?? {});
+  const sig = String(req.headers["x-nowpayments-sig"] ?? req.headers["x-nowpayments-signature"] ?? "");
+  if (!verifyNowPaymentsSignature(raw, sig || undefined)) {
+    return res.status(401).send("invalid signature");
+  }
+
+  const body = (typeof req.body === "object" ? req.body : JSON.parse(String(req.body))) as {
+    payment_id?: string | number;
+    order_id?: string;
+    payment_status?: string;
+  };
+  const status = String(body.payment_status ?? "").toLowerCase();
+  if (!["finished", "confirmed", "sending", "partially_paid"].includes(status)) {
+    return res.json({ ok: true });
+  }
+
+  const [userId, plan] = String(body.order_id ?? "").split(":");
+  if (!userId || !Object.hasOwn(PLAN_DAYS, plan)) return res.json({ ok: true });
+
+  const existing = await prisma.user.findUnique({ where: { id: userId } });
+  if (!existing) return res.json({ ok: true });
+  const ends = extendPremiumFromPlan(existing.subscriptionEndsAt ?? null, plan as PlanKey);
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      subscriptionEndsAt: ends,
+      subscriptionPlan: plan,
+      nowPaymentsPaymentId: String(body.payment_id ?? existing.nowPaymentsPaymentId ?? ""),
+      trialPurchasedAt: plan === "trial" ? new Date() : existing.trialPurchasedAt,
+    },
+  });
+  return res.json({ ok: true });
 });

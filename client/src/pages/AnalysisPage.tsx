@@ -85,8 +85,6 @@ export function AnalysisPage() {
 
   // 1. Fetch channel videos on mount
   useEffect(() => {
-    if (!me?.premium) return;
-    
     setLoadingVideos(true);
     api<{ items: Video[]; source: string }>("/api/youtube/videos")
       .then((res) => {
@@ -122,27 +120,6 @@ export function AnalysisPage() {
         setLoadingAnalytics(false);
       });
   }, [selectedVideo]);
-
-  if (!me?.premium) {
-    return (
-      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-violet-500/30 bg-gradient-to-b from-violet-500/10 to-transparent p-6 text-sm text-violet-100 shadow-xl shadow-violet-500/5 mt-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-violet-500/20 text-violet-300">
-          <Sparkles className="h-6 w-6" />
-        </div>
-        <h1 className="text-xl font-bold text-white">Video Analytics is Premium Only</h1>
-        <p className="text-slate-300 leading-relaxed">
-          Unlock standard-defying dashboards! Compare estimated video revenues, monitor real-time audience peak times, view custom watch-time retention curves, and explore comprehensive demographic distributions.
-        </p>
-        <button
-          type="button"
-          onClick={() => nav("/subscription")}
-          className="w-full rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 py-3 text-sm font-semibold text-slate-950 transition hover:opacity-95 shadow-md shadow-cyan-500/15"
-        >
-          View Premium Plans
-        </button>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">

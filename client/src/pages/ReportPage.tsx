@@ -30,6 +30,7 @@ export function ReportPage() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     if (!me?.premium) return;
@@ -37,8 +38,8 @@ export function ReportPage() {
     setFailed(false);
     api<ChannelReport>("/api/analytics/channel/report")
       .then((res) => {
-        setReport(res);
-        setLastUpdated(new Date().toISOString());
+        setReport(res?.report ? res : null);
+        if (res?.generatedAt || res?.cached) setLastUpdated(res.generatedAt ?? new Date().toISOString());
       })
       .catch((err) => {
         console.error("Failed to load channel report", err);
@@ -46,6 +47,21 @@ export function ReportPage() {
       })
       .finally(() => setLoading(false));
   }, [me?.premium]);
+
+  async function generate() {
+    setGenerating(true);
+    setFailed(false);
+    try {
+      const res = await api<ChannelReport>("/api/analytics/channel/report", { method: "POST" });
+      setReport(res);
+      setLastUpdated(res.generatedAt ?? new Date().toISOString());
+    } catch (err) {
+      console.error("Failed to generate channel report", err);
+      setFailed(true);
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   if (!me?.premium) {
     return (
@@ -74,7 +90,7 @@ export function ReportPage() {
         <div>
           <h1 className="text-2xl font-semibold text-white">Thiva Channel Report</h1>
           <p className="mt-1 text-sm text-slate-400">
-            A private channel summary built from compact analytics snapshots. This report refreshes every 3 days.
+            A private channel summary built from compact analytics snapshots. Reports are cached for 30 days and only regenerate when you press the button.
           </p>
         </div>
         {lastUpdated && (
@@ -85,11 +101,11 @@ export function ReportPage() {
         )}
       </div>
 
-      {loading ? (
+      {loading || generating ? (
         <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-12 text-center flex flex-col items-center justify-center space-y-4">
           <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-white">Thiva is compiling your latest channel report...</p>
+            <p className="text-sm font-semibold text-white">{generating ? "Thiva is generating your channel report..." : "Loading cached channel report..."}</p>
             <p className="text-xs text-slate-500">Using compact analytics only, no raw sensitive data.</p>
           </div>
         </div>
@@ -102,7 +118,16 @@ export function ReportPage() {
           </div>
         </div>
       ) : !report ? (
-        <div className="text-center py-20 text-sm text-slate-500">No report is available yet.</div>
+        <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-8 text-center space-y-4">
+          <div className="text-sm text-slate-400">No cached report is available yet.</div>
+          <button
+            type="button"
+            onClick={() => void generate()}
+            className="rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 px-4 py-2 text-sm font-semibold text-slate-950"
+          >
+            Generate Channel Report
+          </button>
+        </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-3 items-start">
           <div className="space-y-6 lg:col-span-2">
@@ -166,6 +191,14 @@ export function ReportPage() {
                 ))}
               </div>
             ) : null}
+            <button
+              type="button"
+              onClick={() => void generate()}
+              disabled={generating}
+              className="w-full rounded-xl bg-white py-2 text-sm font-semibold text-slate-950 disabled:opacity-50"
+            >
+              Generate Channel Report
+            </button>
           </div>
         </div>
       )}

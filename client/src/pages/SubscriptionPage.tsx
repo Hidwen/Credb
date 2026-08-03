@@ -6,7 +6,9 @@ import { useAuth } from "../lib/auth";
 type Status = {
   premium: boolean;
   subscriptionEndsAt: string | null;
-  prices: { monthlyUsd: number; yearlyUsd: number };
+  prices: { trial: number; weekly: number; monthly: number; yearly: number };
+  subscriptionPlan?: string | null;
+  trialUsedAt?: string | null;
 };
 
 export function SubscriptionPage() {
@@ -25,10 +27,10 @@ export function SubscriptionPage() {
     if (params.get("reason") === "thiva") setNote("Thiva is included with Premium.");
   }, [params]);
 
-  async function checkout(mode: "monthly" | "yearly") {
-    const r = await api<{ url: string | null }>("/api/billing/checkout", { method: "POST", json: { mode } });
-    if (r.url) window.location.href = r.url;
-    else setNote("Stripe checkout could not start. ");
+  async function checkout(plan: "trial" | "weekly" | "monthly" | "yearly") {
+    const r = await api<{ paymentUrl: string | null; paymentId?: string | null }>("/api/billing/checkout", { method: "POST", json: { plan } });
+    if (r.paymentUrl) window.location.href = r.paymentUrl;
+    else setNote("NowPayments checkout could not start.");
   }
 
   return (
@@ -54,31 +56,32 @@ export function SubscriptionPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex flex-col rounded-2xl border border-white/10 bg-[var(--color-surface)]/70 p-6">
-            <div className="text-xs uppercase tracking-wide text-slate-500">Monthly</div>
-            <div className="mt-2 text-3xl font-semibold text-white">${status?.prices.monthlyUsd ?? 11}</div>
-            <p className="mt-3 flex-1 text-sm text-slate-400">Thiva, analysis, reports, deep video intelligence.</p>
-            <button
-              type="button"
-              onClick={() => void checkout("monthly")}
-              className="mt-4 rounded-xl bg-cyan-400 py-2.5 text-sm font-semibold text-slate-950"
-            >
-              Checkout monthly
-            </button>
-          </div>
-          <div className="flex flex-col rounded-2xl border border-cyan-500/30 bg-gradient-to-b from-cyan-500/10 to-transparent p-6">
-            <div className="text-xs uppercase tracking-wide text-cyan-200/80">Yearly</div>
-            <div className="mt-2 text-3xl font-semibold text-white">${status?.prices.yearlyUsd ?? 120}</div>
-            <p className="mt-3 flex-1 text-sm text-slate-300">Best for committed creators publishing weekly.</p>
-            <button
-              type="button"
-              onClick={() => void checkout("yearly")}
-              className="mt-4 rounded-xl bg-white py-2.5 text-sm font-semibold text-slate-900"
-            >
-              Checkout yearly
-            </button>
-          </div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {[
+            { plan: "trial", label: "Trial", price: status?.prices.trial ?? 1, time: "2 days", note: "One-time lifetime starter access.", accent: "border-amber-400/25 bg-amber-400/10", cta: "Start trial" },
+            { plan: "weekly", label: "Weekly", price: status?.prices.weekly ?? 5.99, time: "7 days", note: "For short campaigns and launches.", accent: "border-cyan-500/25 bg-cyan-500/10", cta: "Buy weekly" },
+            { plan: "monthly", label: "Monthly", price: status?.prices.monthly ?? 19.99, time: "30 days", note: "Best balance of Thiva, analytics, and reports.", accent: "border-violet-500/25 bg-violet-500/10", cta: "Buy monthly" },
+            { plan: "yearly", label: "Yearly", price: status?.prices.yearly ?? 199, time: "365 days", note: "Full creator stack with the best value per day.", accent: "border-emerald-500/25 bg-emerald-500/10", cta: "Buy yearly" },
+          ].map((p) => (
+            <div key={p.plan} className={`flex flex-col rounded-2xl border p-6 ${p.accent}`}>
+              <div className="text-xs uppercase tracking-wide text-slate-300">{p.label}</div>
+              <div className="mt-2 text-3xl font-semibold text-white">${p.price}</div>
+              <div className="mt-1 text-xs text-slate-400">{p.time}</div>
+              <ul className="mt-4 space-y-2 text-sm text-slate-300">
+                <li>Premium Thiva access</li>
+                <li>Analytics and reports access</li>
+                <li>Subscription expires automatically</li>
+              </ul>
+              <p className="mt-3 flex-1 text-sm text-slate-400">{p.note}</p>
+              <button
+                type="button"
+                onClick={() => void checkout(p.plan as any)}
+                className="mt-4 rounded-xl bg-white/90 py-2.5 text-sm font-semibold text-slate-950"
+              >
+                {p.cta}
+              </button>
+            </div>
+          ))}
         </div>
       )}
 

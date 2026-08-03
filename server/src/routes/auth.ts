@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { signSession } from "../auth/jwt.js";
@@ -131,13 +132,13 @@ authRouter.post("/cpin/change", requireAuth, async (req: AuthedRequest, res) => 
 authRouter.post("/cpin/forgot", requireAuth, async (req: AuthedRequest, res) => {
   if (req.user!.cpinOtpSentAt) {
     const diff = Date.now() - req.user!.cpinOtpSentAt.getTime();
-    if (diff < 60000) {
-      const waitSec = Math.ceil((60000 - diff) / 1000);
+    if (diff < 120000) {
+      const waitSec = Math.ceil((120000 - diff) / 1000);
       return res.status(429).json({ error: "rate_limit", message: `Please wait ${waitSec} seconds to request a new OTP.` });
     }
   }
 
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const otp = String(crypto.randomInt(100000, 1000000));
   const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
   await prisma.user.update({
@@ -146,6 +147,8 @@ authRouter.post("/cpin/forgot", requireAuth, async (req: AuthedRequest, res) => 
       cpinOtp: otp,
       cpinOtpExpiresAt: otpExpiresAt,
       cpinOtpSentAt: new Date(),
+      cpinAttempts: 0,
+      cpinLockedUntil: null,
     },
   });
 
@@ -177,7 +180,23 @@ authRouter.post("/cpin/reset-with-otp", requireAuth, async (req: AuthedRequest, 
   }
 
   if (u.cpinOtp !== parsed.data.otp) {
-    return res.status(400).json({ error: "invalid_otp", message: "Incorrect OTP." });
+    const nextAttempts = u.cpinAttempts + 1;
+    if (nextAttempts >= 5) {
+      const lockedUntil = new Date(Date.now() + 120000);
+      await prisma.user.update({
+        where: { id: req.userId! },
+        data: {
+          cpinAttempts: 0,
+          cpinLockedUntil: lockedUntil,
+        },
+      });
+      return res.status(423).json({ error: "otp_locked", message: "Too many wrong OTP attempts. Try again in 2 minutes.", lockedUntil: lockedUntil.toISOString() });
+    }
+    await prisma.user.update({
+      where: { id: req.userId! },
+      data: { cpinAttempts: nextAttempts },
+    });
+    return res.status(400).json({ error: "invalid_otp", message: `Incorrect OTP. ${5 - nextAttempts} attempts remaining.` });
   }
 
   const hash = await hashCpin(parsed.data.newPin);
@@ -189,7 +208,6 @@ authRouter.post("/cpin/reset-with-otp", requireAuth, async (req: AuthedRequest, 
       cpinOtpExpiresAt: null,
       cpinAttempts: 0,
       cpinLockedUntil: null,
-      cpinLockoutDuration: 60000,
     },
   });
 

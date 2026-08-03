@@ -65,14 +65,14 @@ export function CpinModal({ open, onClose, onVerified }: Props) {
   // Resend cooldown timer
   useEffect(() => {
     if (!otpSentAt) return;
-    const diff = (otpSentAt + 60000) - Date.now();
+    const diff = (otpSentAt + 120000) - Date.now();
     if (diff <= 0) {
       setResendCooldown(0);
       return;
     }
     setResendCooldown(Math.ceil(diff / 1000));
     const timer = setInterval(() => {
-      const d = (otpSentAt + 60000) - Date.now();
+      const d = (otpSentAt + 120000) - Date.now();
       if (d <= 0) {
         setResendCooldown(0);
         clearInterval(timer);
@@ -155,6 +155,9 @@ export function CpinModal({ open, onClose, onVerified }: Props) {
     } catch (err: any) {
       const data = err.body || {};
       setErr(data.message || "Incorrect OTP or invalid PIN.");
+      if (err.status === 423 && data.lockedUntil) {
+        setLockedUntil(new Date(data.lockedUntil).getTime());
+      }
     } finally {
       setBusy(false);
     }

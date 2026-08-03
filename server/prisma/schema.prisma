@@ -18,8 +18,11 @@ model User {
   youtubeChannelId    String?
   youtubeChannelTitle String?
   youtubeChannelThumb String?
-  stripeCustomerId    String?
   subscriptionEndsAt  DateTime?
+  subscriptionPlan    String?
+  subscriptionTxId    String?
+  trialPurchasedAt    DateTime?
+  nowPaymentsPaymentId String?
   cpinOtp             String?
   cpinOtpExpiresAt    DateTime?
   cpinOtpSentAt       DateTime?

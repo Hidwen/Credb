@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { env } from "../config.js";
 import { requireAuth, isPremium, type AuthedRequest } from "../middleware/auth.js";
-import { generateChatReply, getLatestAnalyticsSnapshot } from "../services/nvidiaThiva.js";
+import { generateChatReply, getLatestAnalyticsSnapshot, shouldBlockThivaMessage } from "../services/nvidiaThiva.js";
 
 export const thivaRouter = Router();
 
@@ -38,6 +38,15 @@ thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
   const messages = (req.body?.messages ?? []) as { role: string; content: string }[];
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ error: "messages_required" });
+  }
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  const safety = shouldBlockThivaMessage(String(lastUser?.content ?? ""));
+  if (safety.block) {
+    return res.status(400).json({
+      error: "thiva_message_blocked",
+      reply: "That request is outside Thiva's scope. Please ask about content strategy, analytics, titles, thumbnails, or channel growth.",
+      warning: "Repeated misuse can lead to account restrictions.",
+    });
   }
 
   if (isSimpleGreeting(messages)) {

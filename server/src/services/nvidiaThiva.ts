@@ -6,6 +6,21 @@ export type ChatMessage = { role: "user" | "assistant" | "system"; content: stri
 
 const BASE_URL = "https://integrate.api.nvidia.com/v1";
 const DEFAULT_MODEL = "openai/gpt-oss-120b";
+const BLOCKED_PATTERNS = [
+  /\b(write|generate|fix|debug|build|create)\b.*\b(code|script|program|function|class|sql|python|javascript|typescript|html|css|bash|shell)\b/i,
+  /\b(cod[eing]?|programming|software)\b.*\b(help|tutorial|example|snippet)\b/i,
+];
+
+function getApiKeys() {
+  return [env.NVIDIA_API_KEY, env.NVIDIA_API_KEY_2, env.NVIDIA_API_KEY_3, env.NVIDIA_API_KEY_4, env.NVIDIA_API_KEY_5].filter((k): k is string => Boolean(k));
+}
+
+export function shouldBlockThivaMessage(text: string) {
+  const t = text.trim();
+  if (t.length === 0) return { block: true, reason: "empty message" };
+  if (BLOCKED_PATTERNS.some((r) => r.test(t))) return { block: true, reason: "code requests are blocked" };
+  return { block: false as const };
+}
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
@@ -17,40 +32,52 @@ async function nvidiaChatCompletion(args: {
   maxTokens?: number;
   timeoutMs?: number;
 }): Promise<string> {
-  if (!env.NVIDIA_API_KEY) {
+  const keys = getApiKeys();
+  if (keys.length === 0) {
     throw new Error("nvidia_not_configured");
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), args.timeoutMs ?? 60_000);
-  const res = await fetch(`${BASE_URL}/chat/completions`, {
-    method: "POST",
-    signal: controller.signal,
-    headers: {
-      Authorization: `Bearer ${env.NVIDIA_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: env.NVIDIA_MODEL || DEFAULT_MODEL,
-      messages: args.messages,
-      temperature: args.temperature ?? 0.8,
-      top_p: 1,
-      max_tokens: args.maxTokens ?? 1024,
-      stream: false,
-    }),
-  }).catch((e) => {
-    throw new Error(`nvidia_request_failed: ${String(e?.message ?? e)}`);
-  }).finally(() => clearTimeout(timeout));
+  let lastErr: unknown = null;
+  for (const apiKey of keys) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), args.timeoutMs ?? 60_000);
+    const res = await fetch(`${BASE_URL}/chat/completions`, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: env.NVIDIA_MODEL || DEFAULT_MODEL,
+        messages: args.messages,
+        temperature: args.temperature ?? 0.8,
+        top_p: 1,
+        max_tokens: args.maxTokens ?? 1024,
+        stream: false,
+      }),
+    }).catch((e) => {
+      lastErr = e;
+      return null;
+    }).finally(() => clearTimeout(timeout));
 
-  if (!res.ok) {
+    if (!res) continue;
+    if (res.ok) {
+      const data = (await res.json()) as any;
+      const content = data?.choices?.[0]?.message?.content;
+      if (typeof content === "string") return content;
+      lastErr = new Error("nvidia_invalid_response");
+      continue;
+    }
     const text = await res.text().catch(() => "");
+    if (res.status === 429 || res.status === 402 || res.status === 503) {
+      lastErr = new Error(`nvidia_http_${res.status}: ${text.slice(0, 500)}`);
+      continue;
+    }
     throw new Error(`nvidia_http_${res.status}: ${text.slice(0, 500)}`);
   }
 
-  const data = (await res.json()) as any;
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== "string") throw new Error("nvidia_invalid_response");
-  return content;
+  throw lastErr ?? new Error("nvidia_chat_failed");
 }
 
 export async function storeAnalyticsSnapshot(args: {
@@ -335,4 +362,3 @@ export async function tryLockReportRefresh(args: { userId: string; videoId: stri
   });
   return true;
 }
-

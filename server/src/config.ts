@@ -10,11 +10,14 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   YOUTUBE_CLIENT_ID: z.string().optional(),
   YOUTUBE_CLIENT_SECRET: z.string().optional(),
-  STRIPE_SECRET_KEY: z.string().optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().optional(),
-  STRIPE_PRICE_MONTHLY: z.string().optional(),
-  STRIPE_PRICE_YEARLY: z.string().optional(),
+  NOWPAYMENTS_API_KEY: z.string().optional(),
+  NOWPAYMENTS_IPN_SECRET: z.string().optional(),
+  NOWPAYMENTS_PAY_URL: z.string().default("https://api.nowpayments.io/v1/payment"),
   NVIDIA_API_KEY: z.string().optional(),
+  NVIDIA_API_KEY_2: z.string().optional(),
+  NVIDIA_API_KEY_3: z.string().optional(),
+  NVIDIA_API_KEY_4: z.string().optional(),
+  NVIDIA_API_KEY_5: z.string().optional(),
   NVIDIA_MODEL: z.string().default("openai/gpt-oss-120b"),
 
   SMTP_HOST: z.string().optional(),
@@ -24,8 +27,10 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().optional(),
   /** Local dev: grant premium to one or more Google account emails (no Stripe). Separate multiple emails with commas. Leave empty in production. */
   DEV_PREMIUM_EMAIL: z.string().optional(),
-  PRICE_MONTHLY_USD: z.coerce.number().default(11),
-  PRICE_YEARLY_USD: z.coerce.number().default(120),
+  PRICE_TRIAL_USD: z.coerce.number().default(1),
+  PRICE_WEEKLY_USD: z.coerce.number().default(5.99),
+  PRICE_MONTHLY_USD: z.coerce.number().default(19.99),
+  PRICE_YEARLY_USD: z.coerce.number().default(199),
 });
 
 

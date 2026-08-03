@@ -33,9 +33,6 @@ function youtubeRequired(
 }
 
 analyticsRouter.get("/overview", requireAuth, async (req: AuthedRequest, res) => {
-  if (!isPremium(req.user!)) {
-    return res.status(402).json({ error: "premium_required" });
-  }
   if (!youtubeRequired(res, Boolean(req.user!.youtubeRefreshToken))) return;
 
   const token = req.user!.youtubeRefreshToken!;
@@ -73,20 +70,13 @@ analyticsRouter.get("/overview", requireAuth, async (req: AuthedRequest, res) =>
 });
 
 analyticsRouter.get("/report", requireAuth, async (req: AuthedRequest, res) => {
-  if (!isPremium(req.user!)) {
-    return res.status(402).json({ error: "premium_required" });
-  }
   if (!youtubeRequired(res, Boolean(req.user!.youtubeRefreshToken))) return;
 
   const token = req.user!.youtubeRefreshToken!;
   try {
-    const report = await buildChannelReport(token);
-    return res.json({
-      summary: report.summary,
-      improvements: report.improvements,
-      growth: report.growth,
-      source: report.source,
-    });
+    const cached = await getCachedChannelReport(req.user!.id, req.user!.youtubeChannelId ?? "channel");
+    if (!cached) return res.json({ report: null, cached: false });
+    return res.json({ ...cached, cached: true });
   } catch (err) {
     console.error("[analytics] report", err);
     return res.status(502).json({
@@ -97,10 +87,27 @@ analyticsRouter.get("/report", requireAuth, async (req: AuthedRequest, res) => {
   }
 });
 
-analyticsRouter.post("/sync", requireAuth, async (req: AuthedRequest, res) => {
+analyticsRouter.post("/report", requireAuth, async (req: AuthedRequest, res) => {
   if (!isPremium(req.user!)) {
     return res.status(402).json({ error: "premium_required" });
   }
+  if (!youtubeRequired(res, Boolean(req.user!.youtubeRefreshToken))) return;
+
+  const userId = req.user!.id;
+  const scopeId = req.user!.youtubeChannelId ?? "channel";
+  const token = req.user!.youtubeRefreshToken!;
+  try {
+    const cached = await getCachedChannelReport(userId, scopeId);
+    if (cached) return res.json({ ...cached, cached: true });
+    const payload = await generateChannelReportFromToken({ token, userId, scopeId, channelTitle: req.user?.youtubeChannelTitle });
+    return res.json({ ...payload, cached: false });
+  } catch (err) {
+    console.error("[analytics] report generation failed", err);
+    return res.status(502).json({ error: "analytics_unavailable" });
+  }
+});
+
+analyticsRouter.post("/sync", requireAuth, async (req: AuthedRequest, res) => {
   if (!youtubeRequired(res, Boolean(req.user!.youtubeRefreshToken))) return;
 
   const token = req.user!.youtubeRefreshToken!;
@@ -138,9 +145,6 @@ analyticsRouter.post("/sync", requireAuth, async (req: AuthedRequest, res) => {
 
 // GET video-specific deep analytics
 analyticsRouter.get("/video/:id", requireAuth, async (req: AuthedRequest, res) => {
-  if (!isPremium(req.user!)) {
-    return res.status(402).json({ error: "premium_required" });
-  }
   const videoId = req.params.id;
   try {
     const safeVideoId = typeof videoId === "string" ? videoId : videoId?.[0];
@@ -388,3 +392,57 @@ async function buildVideoContext(refreshToken: string) {
   };
 }
 
+async function getCachedChannelReport(userId: string, scopeId: string) {
+  const cached = await getCachedReportOrNull({
+    userId,
+    videoId: scopeId,
+    reportType: "channel_v2",
+    maxAgeMs: 30 * 24 * 60 * 60 * 1000,
+  });
+  if (!cached) return null;
+  return {
+    summary: cached.summary,
+    growth: cached.growth,
+    improvements: safeParseImprovements(cached.improvements),
+    source: cached.source ?? "cached",
+    generatedAt: cached.createdAt.toISOString(),
+  };
+}
+
+async function generateChannelReportFromToken(args: { token: string; userId: string; scopeId: string; channelTitle?: string | null }) {
+  const analyticsSnapshot = await getLatestAnalyticsSnapshot<any>({ userId: args.userId, scope: "channel", scopeId: args.scopeId });
+  const videoSnapshot = await getLatestAnalyticsSnapshot<any>({ userId: args.userId, scope: "video", scopeId: args.scopeId });
+  const analyticsSummaryCompact = analyticsSnapshot
+    ? [
+        `platform=${analyticsSnapshot.platform ?? "youtube"}`,
+        `estimatedRevenueUsd=${analyticsSnapshot.estimatedRevenueUsd ?? 0}`,
+        `audienceRetentionAvg=${analyticsSnapshot.audienceRetentionAvg ?? 0}`,
+        `series=${JSON.stringify(analyticsSnapshot.series ?? [])}`,
+      ].join("; ")
+    : "No compact analytics snapshot available yet.";
+  const videoSummaryCompact = videoSnapshot?.videos?.length ? JSON.stringify(videoSnapshot.videos.slice(0, 6)) : "No compact per-video snapshot available yet.";
+  const payload = await generateChannelReport({
+    analyticsSummaryCompact,
+    videoSummaryCompact,
+    channelTitle: args.channelTitle,
+  });
+  await upsertReportCache({
+    userId: args.userId,
+    videoId: args.scopeId,
+    reportType: "channel_v2",
+    payload: {
+      executiveSummary: payload.executiveSummary,
+      growthOpportunities: [payload.analyticsExplanation, ...payload.growthOpportunities].filter(Boolean),
+      contentRecommendations: payload.contentRecommendations,
+    },
+    source: "nvidia",
+  });
+  return {
+    summary: payload.executiveSummary,
+    growth: payload.analyticsExplanation,
+    improvements: payload.contentRecommendations,
+    report: payload,
+    source: "nvidia",
+    generatedAt: new Date().toISOString(),
+  };
+}
