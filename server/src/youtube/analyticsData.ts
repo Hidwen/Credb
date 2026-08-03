@@ -389,8 +389,7 @@ export async function fetchVideoAnalytics(videoId: string, refreshToken?: string
   const [core, countriesR, ageR, retentionR, dailyR, revenueR] = await Promise.all([
     yaQuery(ya, {
       ...base,
-      metrics:
-        "views,likes,comments,averageViewDuration,averageViewPercentage,impressions,impressionClickThroughRate",
+      metrics: "views,likes,comments,averageViewDuration,averageViewPercentage",
     }),
     yaQuery(ya, { ...base, metrics: "views", dimensions: "country", sort: "-views", maxResults: 10 }),
     yaQuery(ya, { ...base, metrics: "views", dimensions: "ageGroup", sort: "-views", maxResults: 10 }),
@@ -409,14 +408,7 @@ export async function fetchVideoAnalytics(videoId: string, refreshToken?: string
   const analyticsViews = num(coreRow.views) || views;
   const avgDurSec = num(coreRow.averageViewDuration);
   const avgViewPct = normalizeViewPct(num(coreRow.averageViewPercentage));
-  const impressions = num(coreRow.impressions);
-  const ctrRaw = num(coreRow.impressionClickThroughRate);
-  const ctr =
-    ctrRaw > 0
-      ? normalizeViewPct(ctrRaw)
-      : impressions > 0
-        ? Math.round((analyticsViews / impressions) * 10000) / 100
-        : 0;
+  const ctr = 0;
 
   const revenueRow = revenueR.rows[0] ?? {};
   const estimatedRevenueUsd = Math.round(num(revenueRow.estimatedRevenue) * 100) / 100;
