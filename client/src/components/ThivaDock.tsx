@@ -46,11 +46,6 @@ export function ThivaDock() {
   async function send(value = input) {
     const text = value.trim();
     if (!text || busy) return;
-    if (!me?.premium) {
-      nav("/subscription?reason=thiva");
-      setOpen(false);
-      return;
-    }
 
     const next = [...msgs, { role: "user" as const, text }];
     setMsgs(next);
@@ -65,9 +60,14 @@ export function ThivaDock() {
       setMsgs((m) => [...m, { role: "assistant", text: r.reply }]);
     } catch (e) {
       const err = e as Error & { status?: number };
-      if (err.status === 402) {
-        nav("/subscription?reason=thiva");
-        setOpen(false);
+      if (err.status === 429) {
+        setMsgs((m) => [
+          ...m,
+          {
+            role: "assistant",
+            text: "You have reached today's free Thiva limit. Please try again tomorrow or upgrade for unlimited access.",
+          },
+        ]);
         return;
       }
       setMsgs((m) => [
@@ -90,10 +90,6 @@ export function ThivaDock() {
       <button
         type="button"
         onClick={() => {
-          if (!me?.premium) {
-            nav("/subscription?reason=thiva");
-            return;
-          }
           setOpen(true);
         }}
         className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-cyan-300/35 bg-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 shadow-xl shadow-cyan-500/20 transition hover:bg-cyan-200 md:bottom-8 md:right-8"
