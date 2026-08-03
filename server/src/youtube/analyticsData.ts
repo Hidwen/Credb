@@ -392,7 +392,7 @@ export async function fetchVideoAnalytics(videoId: string, refreshToken?: string
       metrics: "views,likes,comments,averageViewDuration,averageViewPercentage",
     }),
     yaQuery(ya, { ...base, metrics: "views", dimensions: "country", sort: "-views", maxResults: 10 }),
-    yaQuery(ya, { ...base, metrics: "views", dimensions: "ageGroup", sort: "-views", maxResults: 10 }),
+    yaQuery(ya, { ...base, metrics: "views", dimensions: "ageGroup", sort: "-views", maxResults: 10 }).catch(() => ({ headers: [] as string[], rows: [] as Record<string, string>[] })),
     yaQuery(ya, {
       ...base,
       metrics: "audienceWatchRatio",

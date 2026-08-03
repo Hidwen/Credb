@@ -132,6 +132,13 @@ function parseJsonObject<T>(content: string): T {
   }
 }
 
+function asText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map((v) => asText(v)).filter(Boolean).join(" ");
+  if (value == null) return "";
+  return String(value);
+}
+
 export async function generateChatReply(args: {
   messages: ChatMessage[];
   analyticsSummaryCompact: string;
@@ -317,8 +324,8 @@ export async function upsertReportCache(args: {
     await prisma.thivaReportCache.update({
       where: { id: existing.id },
       data: {
-        summary: args.payload.executiveSummary ?? "",
-        growth: args.payload.growthOpportunities?.join("\n") ?? "",
+        summary: asText(args.payload.executiveSummary),
+        growth: Array.isArray(args.payload.growthOpportunities) ? args.payload.growthOpportunities.map((v: unknown) => asText(v)).join("\n") : asText(args.payload.growthOpportunities),
         improvements,
         source: args.source,
         refreshLockedAt: null,
@@ -332,8 +339,8 @@ export async function upsertReportCache(args: {
       userId: args.userId,
       videoId: args.videoId,
       reportType: args.reportType,
-      summary: args.payload.executiveSummary ?? "",
-      growth: args.payload.growthOpportunities?.join("\n") ?? "",
+      summary: asText(args.payload.executiveSummary),
+      growth: Array.isArray(args.payload.growthOpportunities) ? args.payload.growthOpportunities.map((v: unknown) => asText(v)).join("\n") : asText(args.payload.growthOpportunities),
       improvements,
       source: args.source,
       refreshLockedAt: null,
