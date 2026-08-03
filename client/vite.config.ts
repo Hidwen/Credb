@@ -8,7 +8,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": {
-        target: "server-production-ff4f.up.railway.app",
+        target: "server-production-9bd3.up.railway.app",
         changeOrigin: true,
       },
     },

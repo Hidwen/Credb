@@ -1,5 +1,5 @@
 const base = import.meta.env.PROD 
-  ? "https://server-production-ff4f.up.railway.app" 
+  ? "https://server-production-9bd3.up.railway.app" 
   : "";
 
 async function parse(res: Response) {

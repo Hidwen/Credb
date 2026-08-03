@@ -270,7 +270,7 @@ youtubeRouter.get("/authorize", requireAuth, (req: AuthedRequest, res) => {
   const state = signYoutubeState(req.userId!);
   const params = new URLSearchParams({
     client_id: env.YOUTUBE_CLIENT_ID,
-    redirect_uri: `https://server-production-ff4f.up.railway.app/api/youtube/oauth/callback`,
+    redirect_uri: `https://server-production-9bd3.up.railway.app/api/youtube/oauth/callback`,
     response_type: "code",
     access_type: "offline",
     prompt: "consent",
@@ -300,7 +300,7 @@ youtubeRouter.get("/oauth/callback", async (req, res) => {
     const oauth2Client = new google.auth.OAuth2(
       env.YOUTUBE_CLIENT_ID,
       env.YOUTUBE_CLIENT_SECRET,
-      `https://server-production-ff4f.up.railway.app/api/youtube/oauth/callback`,
+      `https://server-production-9bd3.up.railway.app/api/youtube/oauth/callback`,
     );
 
     const { tokens } = await oauth2Client.getToken(code);
