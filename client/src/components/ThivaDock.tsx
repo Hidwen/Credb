@@ -13,7 +13,12 @@ const starterPrompts = [
 ];
 
 function renderMessage(text: string) {
-  return text.split(/\n{2,}/).map((block, index) => (
+  const clean = text
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/^[#]+\s*/gm, "")
+    .replace(/^\s*[-*]\s+/gm, "• ");
+  return clean.split(/\n{2,}/).map((block, index) => (
     <p key={index} className="mb-2 last:mb-0 whitespace-pre-wrap leading-relaxed">
       {block}
     </p>

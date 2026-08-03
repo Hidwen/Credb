@@ -25,6 +25,8 @@ model User {
   nowPaymentsPaymentId String?
   thivaFreeDailyCount Int       @default(0)
   thivaFreeDailyResetAt DateTime?
+  freeVideoReportUsedAt DateTime?
+  freeVideoReportVideoId String?
   cpinOtp             String?
   cpinOtpExpiresAt    DateTime?
   cpinOtpSentAt       DateTime?

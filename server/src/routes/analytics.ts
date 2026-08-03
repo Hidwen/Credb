@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requireAuth, isPremium, type AuthedRequest } from "../middleware/auth.js";
+import { prisma } from "../db.js";
 import {
   fetchAnalyticsOverview,
   buildChannelReport,
@@ -159,10 +160,6 @@ analyticsRouter.get("/video/:id", requireAuth, async (req: AuthedRequest, res) =
 
 // POST generate customized AI video report
 analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest, res) => {
-  if (!isPremium(req.user!)) {
-    return res.status(402).json({ error: "premium_required" });
-  }
-
   const videoId = req.params.id;
   const userId = req.user!.id;
   const reportType = "video";
@@ -185,14 +182,13 @@ analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest
       `top_ages=${data.ageGroups.map((a) => `${a.age}:${a.percentage}%`).slice(0, 5).join(",")}`,
     ].join("; ");
 
-    const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
         const lockMs = 24 * 60 * 60 * 1000;
 
     const cached = await getCachedReportOrNull({
       userId,
       videoId: safeVideoId,
       reportType,
-      maxAgeMs,
+      maxAgeMs: 30 * 24 * 60 * 60 * 1000,
     });
 
     if (cached) {
@@ -225,7 +221,22 @@ analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest
         growth: cached.growth,
         improvements: safeParseImprovements(cached.improvements),
         source: cached.source ?? "cached",
+        generatedAt: cached.createdAt.toISOString(),
       });
+    }
+
+    const premium = isPremium(req.user!);
+    if (!premium) {
+      const existingFree = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { freeVideoReportUsedAt: true, freeVideoReportVideoId: true },
+      });
+      if (existingFree?.freeVideoReportUsedAt) {
+        return res.status(402).json({
+          error: "free_video_report_used",
+          message: "Free accounts get one video report total. Upgrade for more reports.",
+        });
+      }
     }
 
     const payload = await generateReport({
@@ -242,11 +253,22 @@ analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest
       source: "nvidia",
     });
 
+    if (!premium) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          freeVideoReportUsedAt: new Date(),
+          freeVideoReportVideoId: safeVideoId,
+        },
+      });
+    }
+
     return res.json({
       summary: payload.executiveSummary,
       growth: payload.growthOpportunities.join("\n"),
       improvements: payload.contentRecommendations,
       source: "nvidia",
+      generatedAt: new Date().toISOString(),
     });
   } catch (err) {
     console.error("[analytics] failed to generate video report", err);

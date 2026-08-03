@@ -5,6 +5,29 @@ import { generateChatReply, getLatestAnalyticsSnapshot, shouldBlockThivaMessage 
 import { prisma } from "../db.js";
 
 export const thivaRouter = Router();
+const freeIpUsage = new Map<string, { date: string; count: number }>();
+
+function ipKey(req: AuthedRequest) {
+  return String(req.ip || req.headers["x-forwarded-for"] || "unknown");
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function limitFreeIp(req: AuthedRequest, limit: number) {
+  const key = ipKey(req);
+  const day = todayKey();
+  const item = freeIpUsage.get(key);
+  if (!item || item.date !== day) {
+    freeIpUsage.set(key, { date: day, count: 1 });
+    return { ok: true as const };
+  }
+  if (item.count >= limit) return { ok: false as const };
+  item.count += 1;
+  freeIpUsage.set(key, item);
+  return { ok: true as const };
+}
 
 function safeReplyForFailure(): string {
   return "Thiva could not generate a response right now. Please try again in a moment.";
@@ -48,6 +71,13 @@ thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
 
   const premium = isPremium(req.user!);
   if (!premium) {
+    const ipAllowed = limitFreeIp(req, 3);
+    if (!ipAllowed.ok) {
+      return res.status(429).json({
+        error: "thiva_ip_limit_reached",
+        reply: "This IP has reached today's free Thiva limit. Please try again tomorrow.",
+      });
+    }
     const now = new Date();
     const resetAt = req.user!.thivaFreeDailyResetAt;
     const freshWindow = !resetAt || resetAt.getTime() <= now.getTime();
