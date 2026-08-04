@@ -66,8 +66,6 @@ async function createPaymentoRequest(args: { userId: string; email: string; plan
         { key: "plan", value: args.plan },
       ],
       EmailAddress: args.email,
-      ipnUrl: getIpnUrl(),
-      description: `CreDB ${args.plan} subscription`,
     }),
   });
 
@@ -84,7 +82,13 @@ async function createPaymentoRequest(args: { userId: string; email: string; plan
     parsed = { token: text.trim() };
   }
 
-  const token = parsed?.token || parsed?.data?.token || parsed?.paymentLink?.token;
+  const token =
+    parsed?.token ||
+    parsed?.body?.token ||
+    parsed?.body ||
+    parsed?.data?.token ||
+    parsed?.paymentLink?.token ||
+    (typeof parsed === "string" ? parsed : null);
   if (!token) throw new Error("paymento_missing_token");
   return { token: String(token) };
 }
