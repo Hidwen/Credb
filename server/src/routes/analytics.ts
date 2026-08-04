@@ -17,7 +17,15 @@ import {
   upsertReportCache,
 } from "../services/nvidiaThiva.js";
 
+type NotificationSeed = {
+  type: string;
+  title: string;
+  body: string;
+  meta: Record<string, unknown>;
+};
+
 export const analyticsRouter = Router();
+const notificationModel = (prisma as any).notification;
 
 function youtubeRequired(
   res: { status: (n: number) => { json: (b: unknown) => void } },
@@ -136,6 +144,8 @@ analyticsRouter.post("/sync", requireAuth, async (req: AuthedRequest, res) => {
       payload: videos,
       source: "youtube_analytics",
     });
+
+    await maybeCreateAchievementNotifications({ userId, token, videos: videos.videos ?? [] });
 
     return res.json({ ok: true, updatedAt: new Date().toISOString() });
   } catch (err) {
@@ -467,4 +477,103 @@ async function generateChannelReportFromToken(args: { token: string; userId: str
     source: "nvidia",
     generatedAt: new Date().toISOString(),
   };
+}
+
+async function maybeCreateAchievementNotifications(args: { userId: string; token: string; videos: { id: string; title: string; views: number; likes: number; comments: number }[] }) {
+  const { userId, token, videos } = args;
+  const { youtubeDataClient } = await import("../youtube/client.js");
+  const yt = youtubeDataClient(token);
+
+  const existing = await notificationModel.findMany({ where: { userId }, select: { meta: true } });
+  const seen = new Set(existing.map((n: any) => String((safeParseJson(n.meta)?.key ?? ""))));
+  const seeds: NotificationSeed[] = [];
+
+  for (const v of videos.slice(0, 10)) {
+    const viewMilestone = milestone(v.views, [1000, 10000, 20000, 30000, 40000, 50000, 100000, 250000, 500000, 1000000]);
+    if (viewMilestone) {
+      const key = `video:${v.id}:views:${viewMilestone}`;
+      if (!seen.has(key)) {
+        seeds.push({
+          type: "video_views",
+          title: `Congratulations on ${viewMilestone.toLocaleString()} views`,
+          body: `Your video "${v.title}" just crossed ${viewMilestone.toLocaleString()} views.`,
+          meta: { key, videoId: v.id, threshold: viewMilestone, metric: "views" },
+        });
+        seen.add(key);
+      }
+    }
+    const likeMilestone = milestone(v.likes, [100, 1000, 5000, 10000, 20000, 50000]);
+    if (likeMilestone) {
+      const key = `video:${v.id}:likes:${likeMilestone}`;
+      if (!seen.has(key)) {
+        seeds.push({
+          type: "video_likes",
+          title: `Nice engagement on ${likeMilestone.toLocaleString()} likes`,
+          body: `Your video "${v.title}" just hit ${likeMilestone.toLocaleString()} likes.`,
+          meta: { key, videoId: v.id, threshold: likeMilestone, metric: "likes" },
+        });
+        seen.add(key);
+      }
+    }
+    const commentMilestone = milestone(v.comments, [10, 50, 100, 250, 500, 1000]);
+    if (commentMilestone) {
+      const key = `video:${v.id}:comments:${commentMilestone}`;
+      if (!seen.has(key)) {
+        seeds.push({
+          type: "video_comments",
+          title: `Comments are growing`,
+          body: `Your video "${v.title}" just reached ${commentMilestone.toLocaleString()} comments.`,
+          meta: { key, videoId: v.id, threshold: commentMilestone, metric: "comments" },
+        });
+        seen.add(key);
+      }
+    }
+  }
+
+  try {
+    const channel = await yt.channels.list({ part: ["statistics"], mine: true });
+    const subs = Number(channel.data.items?.[0]?.statistics?.subscriberCount ?? 0) || 0;
+    const subMilestone = milestone(subs, [100, 500, 1000, 5000, 10000, 50000, 100000, 250000, 500000, 1000000]);
+    if (subMilestone) {
+      const key = `channel:subs:${subMilestone}`;
+      if (!seen.has(key)) {
+        seeds.push({
+          type: "subscriber_milestone",
+          title: `Subscriber milestone reached`,
+          body: `You just crossed ${subMilestone.toLocaleString()} subscribers.`,
+          meta: { key, threshold: subMilestone, metric: "subscribers" },
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("[analytics] subscriber milestone fetch failed", err);
+  }
+
+  if (seeds.length > 0) {
+    for (const s of seeds) {
+      await notificationModel.create({
+        data: {
+          userId,
+          type: s.type,
+          title: s.title,
+          body: s.body,
+          meta: JSON.stringify(s.meta),
+        },
+      });
+    }
+  }
+}
+
+function milestone(value: number, thresholds: number[]) {
+  const sorted = [...thresholds].sort((a, b) => a - b);
+  return sorted.find((t) => value >= t) ?? null;
+}
+
+function safeParseJson(value: string | null) {
+  if (!value) return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
 }

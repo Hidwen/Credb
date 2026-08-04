@@ -8,6 +8,7 @@ import { billingRouter } from "./routes/billing.js";
 import { youtubeRouter } from "./routes/youtube.js";
 import { thivaRouter } from "./routes/thiva.js";
 import { analyticsRouter } from "./routes/analytics.js";
+import { notificationsRouter } from "./routes/notifications.js";
 
 import { rateLimit } from "express-rate-limit";
 
@@ -55,6 +56,7 @@ app.use("/api/billing", billingRouter);
 app.use("/api/youtube", youtubeRouter);
 app.use("/api/thiva", thivaRouter);
 app.use("/api/analytics", analyticsRouter);
+app.use("/api/notifications", notificationsRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);

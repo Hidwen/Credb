@@ -311,6 +311,10 @@ export async function upsertReportCache(args: {
   payload: any;
   source: string;
 }) {
+  const summaryText = asText(args.payload.executiveSummary);
+  const growthText = Array.isArray(args.payload.growthOpportunities)
+    ? args.payload.growthOpportunities.map((v: unknown) => asText(v)).join("\n")
+    : asText(args.payload.growthOpportunities);
   const existing = await prisma.thivaReportCache.findFirst({
     where: { userId: args.userId, videoId: args.videoId, reportType: args.reportType },
     orderBy: { createdAt: "desc" },
@@ -324,8 +328,8 @@ export async function upsertReportCache(args: {
     await prisma.thivaReportCache.update({
       where: { id: existing.id },
       data: {
-        summary: asText(args.payload.executiveSummary),
-        growth: Array.isArray(args.payload.growthOpportunities) ? args.payload.growthOpportunities.map((v: unknown) => asText(v)).join("\n") : asText(args.payload.growthOpportunities),
+        summary: summaryText,
+        growth: growthText,
         improvements,
         source: args.source,
         refreshLockedAt: null,
@@ -339,8 +343,8 @@ export async function upsertReportCache(args: {
       userId: args.userId,
       videoId: args.videoId,
       reportType: args.reportType,
-      summary: asText(args.payload.executiveSummary),
-      growth: Array.isArray(args.payload.growthOpportunities) ? args.payload.growthOpportunities.map((v: unknown) => asText(v)).join("\n") : asText(args.payload.growthOpportunities),
+      summary: summaryText,
+      growth: growthText,
       improvements,
       source: args.source,
       refreshLockedAt: null,

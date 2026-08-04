@@ -33,7 +33,7 @@ export function CpinOnboardingPage() {
         <p className="mt-2 text-sm leading-relaxed text-slate-400">
           Your <span className="text-cyan-200">C-PIN</span> is a 4-digit code that confirms every publish. If someone is
           on your computer, they still cannot ship a video without it. You can reset it from email if you forget —
-          configure SMTP on the server (see <code className="font-mono text-[11px] text-cyan-200">ENV_KEYS.md</code>).
+          configure SMTP on the server (see <code className="font-mono text-[11px] text-cyan-200"></code>).
         </p>
         <div className="mt-6 grid gap-3">
           <label className="text-xs text-slate-400">

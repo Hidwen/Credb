@@ -74,7 +74,7 @@ export function SubscriptionPage() {
       json: { plan },
     });
     if (r.paymentUrl) window.location.href = r.paymentUrl;
-    else setNote("NowPayments checkout could not start.");
+    else setNote("Payment checkout could not start.");
   }
 
   return (
@@ -111,6 +111,7 @@ export function SubscriptionPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {plans.map((plan) => {
           const active = status?.subscriptionPlan === plan.plan;
+          const trialAlreadyUsed = plan.plan === "trial" && Boolean(status?.trialUsedAt);
           return (
             <div
               key={plan.plan}
@@ -140,10 +141,11 @@ export function SubscriptionPage() {
 
               <button
                 type="button"
+                disabled={trialAlreadyUsed}
                 onClick={() => void checkout(plan.plan)}
-                className="mt-5 rounded-xl bg-white/90 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-white"
+                className="mt-5 rounded-xl bg-white/90 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-white disabled:cursor-not-allowed disabled:bg-white/30 disabled:text-slate-500"
               >
-                {plan.plan === "trial" ? "Start trial" : `Buy ${plan.label.toLowerCase()}`}
+                {trialAlreadyUsed ? "Trial already used" : plan.plan === "trial" ? "Start trial" : `Buy ${plan.label.toLowerCase()}`}
               </button>
             </div>
           );

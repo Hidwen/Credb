@@ -27,6 +27,7 @@ model User {
   thivaFreeDailyResetAt DateTime?
   freeVideoReportUsedAt DateTime?
   freeVideoReportVideoId String?
+  notifications Notification[]
   cpinOtp             String?
   cpinOtpExpiresAt    DateTime?
   cpinOtpSentAt       DateTime?
@@ -104,4 +105,20 @@ model AnalyticsSnapshot {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, scope, scopeId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  meta      String?
+  seenAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, seenAt, createdAt])
 }

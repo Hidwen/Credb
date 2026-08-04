@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Clapperboard,
@@ -10,6 +10,7 @@ import {
   CreditCard,
   LogOut,
   UserRound,
+  Bell,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { ThivaDock } from "../components/ThivaDock";
@@ -27,6 +28,9 @@ const nav = [
 export function AppShell() {
   const { me, logout } = useAuth();
   const navi = useNavigate();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifCount, setNotifCount] = useState(0);
+  const [notifications, setNotifications] = useState<{ id: string; title: string; body: string; createdAt: string; seenAt: string | null }[]>([]);
 
   useEffect(() => {
     if (!me?.premium || !me.youtubeLinked) return;
@@ -34,6 +38,38 @@ export function AppShell() {
       // best-effort refresh; analytics pages will still work with the latest stored snapshot
     });
   }, [me?.premium, me?.youtubeLinked]);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadNotifications() {
+      try {
+        const res = await api<{ unreadCount: number; items: { id: string; title: string; body: string; createdAt: string; seenAt: string | null }[] }>("/api/notifications");
+        if (!mounted) return;
+        setNotifCount(res.unreadCount);
+        setNotifications(res.items);
+      } catch {
+        // ignore
+      }
+    }
+    void loadNotifications();
+    const timer = setInterval(() => void loadNotifications(), 60000);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  async function openNotifications() {
+    setNotifOpen((v) => !v);
+    if (!notifOpen) {
+      try {
+        await api("/api/notifications/mark-read", { method: "POST" });
+        setNotifCount(0);
+      } catch {
+        // ignore
+      }
+    }
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row">
@@ -71,24 +107,38 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)]/60 px-4 py-3 backdrop-blur md:px-8">
+        <header className="relative flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface)]/60 px-4 py-3 backdrop-blur md:px-8">
           <div className="md:hidden text-sm font-semibold text-white">CreDB</div>
           <div className="hidden md:block text-sm text-slate-400">
             Signed in as <span className="text-slate-200">{me?.email}</span>
           </div>
           <div className="flex items-center gap-2">
-            {me?.premium ? (
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-200">
-                <Sparkles className="h-3 w-3" /> Premium
-              </span>
-            ) : (
+            <button
+              type="button"
+              onClick={() => void openNotifications()}
+              className="relative inline-flex items-center justify-center rounded-full border border-white/10 bg-white/5 p-2 text-slate-200 hover:bg-white/10"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {notifCount > 0 && (
+                <span className="absolute -bottom-1 -right-1 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                  {notifCount}
+                </span>
+              )}
+            </button>
+            {!me?.premium && (
               <button
                 type="button"
                 onClick={() => navi("/subscription")}
-                className="hidden sm:inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-200 hover:bg-white/10"
+                className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-200 hover:bg-white/10"
               >
-                Upgrade
+                <Sparkles className="h-3 w-3" /> Upgrade
               </button>
+            )}
+            {me?.premium && (
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-medium text-cyan-200">
+                <Sparkles className="h-3 w-3" /> Premium
+              </span>
             )}
             <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1 pl-1 pr-2">
               {me?.picture ? (
@@ -109,6 +159,30 @@ export function AppShell() {
               </button>
             </div>
           </div>
+          {notifOpen && (
+            <div className="absolute right-4 top-16 z-50 w-[min(92vw,24rem)] rounded-2xl border border-white/10 bg-[#10141d] p-3 shadow-2xl shadow-black/40 md:right-8">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="text-sm font-semibold text-white">Notifications</div>
+                <button type="button" onClick={() => setNotifOpen(false)} className="text-xs text-slate-400 hover:text-white">
+                  Close
+                </button>
+              </div>
+              <div className="max-h-80 space-y-2 overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <div className="rounded-xl border border-white/5 bg-white/5 p-3 text-xs text-slate-400">
+                    No notifications yet.
+                  </div>
+                ) : (
+                  notifications.map((n) => (
+                    <div key={n.id} className="rounded-xl border border-white/5 bg-white/5 p-3">
+                      <div className="text-sm font-medium text-white">{n.title}</div>
+                      <div className="mt-1 text-xs leading-relaxed text-slate-400">{n.body}</div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
         </header>
 
         <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">

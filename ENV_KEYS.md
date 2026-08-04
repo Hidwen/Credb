@@ -10,9 +10,10 @@ All backend secrets live in **`server/.env`**. Copy from `server/.env.example` a
 | `JWT_SECRET` | Signs login sessions (30 days) and short-lived tokens (YouTube OAuth `state`, publish after C-PIN). Use a long random string in production. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | **CreDB account** login only (Google OAuth). In [Google Cloud Console](https://console.cloud.google.com/) create OAuth 2.0 Client (Web). Authorized redirect URI: `http://localhost:3001/api/auth/google/callback` (adjust host/port if you deploy). |
 | `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` | **YouTube channel** linking (can be the same GCP project; often a second OAuth client). Redirect URI: `http://localhost:3001/api/youtube/oauth/callback`. Enable **YouTube Data API v3** and **YouTube Analytics API**. On the OAuth consent screen add scopes: `yt-analytics.readonly`, `yt-analytics-monetary.readonly` (plus YouTube scopes). **Re-link** the channel after adding scopes. |
-| `NOWPAYMENTS_API_KEY` | NOWPayments merchant API key used to create crypto checkout links and payment records. |
-| `NOWPAYMENTS_IPN_SECRET` | NOWPayments IPN secret used to verify payment callbacks from NOWPayments. |
-| `NOWPAYMENTS_PAY_URL` | Optional override for the payment endpoint. Leave default unless NOWPayments tells you to change it. |
+| `PAYMENTO_API_KEY` | Paymento merchant API key used to create crypto checkout requests and payment tokens. |
+| `PAYMENTO_SECRET_KEY` | Paymento secret key used to verify callback signatures. |
+| `PAYMENTO_REQUEST_URL` | Optional override for the payment request endpoint. Leave default unless Paymento tells you to change it. |
+| `PAYMENTO_VERIFY_URL` | Optional override for the payment verification endpoint. |
 | `NVIDIA_API_KEY` | First Thiva API key. Powers chat through NVIDIA's hosted OpenAI-compatible API. |
 | `NVIDIA_API_KEY_2` / `NVIDIA_API_KEY_3` / `NVIDIA_API_KEY_4` / `NVIDIA_API_KEY_5` | Optional backup NVIDIA keys for automatic failover when one key is rate-limited or exhausted. |
 | `NVIDIA_MODEL` | Optional. Defaults to `openai/gpt-oss-120b`. Set this only if you want to switch Thiva to another NVIDIA-hosted model. |
@@ -35,12 +36,12 @@ Ship `client/dist` with Electron `loadFile` / `loadURL` to your HTTPS origin. Ke
 1. Google (login): `http://<API_HOST>:<PORT>/api/auth/google/callback`
 2. YouTube (link channel): `http://<API_HOST>:<PORT>/api/youtube/oauth/callback`
 
-## NOWPayments notes
+## Paymento notes
 
-- Set the NOWPayments IPN URL to `POST /api/billing/nowpayments/ipn`.
+- Set the Paymento IPN URL to `POST /api/billing/paymento/ipn`.
 - Premium time is extended from the order metadata (`trial` = 2 days, `weekly` = 7 days, `monthly` = 30 days, `yearly` = 365 days) stacked after any current active period.
 
 ## Security notes
 
-- Never put `JWT_SECRET`, NOWPayments keys, NVIDIA keys, or OAuth client secrets in the Electron or Vite frontend.
+- Never put `JWT_SECRET`, Paymento keys, NVIDIA keys, or OAuth client secrets in the Electron or Vite frontend.
 - Store `youtubeRefreshToken` encrypted at rest before production (currently stored as plain text in SQLite for the scaffold).
