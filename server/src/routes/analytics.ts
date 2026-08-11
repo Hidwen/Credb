@@ -168,42 +168,6 @@ analyticsRouter.get("/video/:id", requireAuth, async (req: AuthedRequest, res) =
   }
 });
 
-// GET video-specific cached AI report
-analyticsRouter.get("/video/:id/report", requireAuth, async (req: AuthedRequest, res) => {
-  const videoId = req.params.id;
-  const userId = req.user!.id;
-  const reportType = "video";
-
-  try {
-    const safeVideoId = typeof videoId === "string" ? videoId : videoId?.[0];
-    if (!safeVideoId) return res.status(400).json({ error: "invalid_video_id" });
-
-    const cached = await getCachedReportOrNull({
-      userId,
-      videoId: safeVideoId,
-      reportType,
-      maxAgeMs: 3 * 24 * 60 * 60 * 1000, // 3 days
-    });
-
-    if (cached) {
-      return res.json({
-        report: {
-          summary: cached.summary,
-          growth: cached.growth,
-          improvements: safeParseImprovements(cached.improvements),
-          generatedAt: cached.createdAt.toISOString(),
-        },
-        canRegenerate: false,
-      });
-    }
-
-    return res.json({ report: null, canRegenerate: true });
-  } catch (err) {
-    console.error("[analytics] failed to fetch video report", err);
-    return res.status(500).json({ error: "failed_to_fetch_video_report" });
-  }
-});
-
 // POST generate customized AI video report
 analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest, res) => {
   const videoId = req.params.id;
@@ -213,61 +177,6 @@ analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest
   try {
     const safeVideoId = typeof videoId === "string" ? videoId : videoId?.[0];
     if (!safeVideoId) return res.status(400).json({ error: "invalid_video_id" });
-
-    // Enforce 3-day regeneration limit
-    const cached = await getCachedReportOrNull({
-      userId,
-      videoId: safeVideoId,
-      reportType,
-      maxAgeMs: 3 * 24 * 60 * 60 * 1000, // 3 days
-    });
-
-    if (cached) {
-      return res.status(403).json({
-        error: "already_generated",
-        message: "You can only generate a report for this video once every 3 days.",
-      });
-    }
-
-    const premium = isPremium(req.user!);
-    if (!premium) {
-      // Check Device/IP limits
-      const limitCheck = await checkCreditLimits(req, "report");
-      if (!limitCheck.ok) {
-        return res.status(429).json({
-          error: limitCheck.error,
-          message: limitCheck.message,
-        });
-      }
-
-      // Check User Limit
-      const existingFree = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { freeVideoReportUsedAt: true },
-      });
-      if (existingFree?.freeVideoReportUsedAt) {
-        const diff = Date.now() - existingFree.freeVideoReportUsedAt.getTime();
-        const oneDayMs = 24 * 60 * 60 * 1000;
-        if (diff < oneDayMs) {
-          const remainMs = oneDayMs - diff;
-          const remainHrs = Math.ceil(remainMs / (60 * 60 * 1000));
-          return res.status(429).json({
-            error: "free_video_report_daily_limit",
-            message: `Free tier users get 1 video report per day. Try again in ${remainHrs} hours or upgrade to Premium.`,
-          });
-        }
-      }
-
-      // Consume limits
-      await consumeCredit(req, "report");
-      await prisma.user.update({
-        where: { id: userId },
-        data: {
-          freeVideoReportUsedAt: new Date(),
-          freeVideoReportVideoId: safeVideoId,
-        },
-      });
-    }
 
     const data = await fetchVideoAnalytics(safeVideoId, req.user!.youtubeRefreshToken || undefined);
     const isShort = data.title.toLowerCase().includes("short") || data.title.toLowerCase().includes("#shorts");
@@ -283,6 +192,63 @@ analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest
       `top_ages=${data.ageGroups.map((a) => `${a.age}:${a.percentage}%`).slice(0, 5).join(",")}`,
     ].join("; ");
 
+        const lockMs = 24 * 60 * 60 * 1000;
+
+    const cached = await getCachedReportOrNull({
+      userId,
+      videoId: safeVideoId,
+      reportType,
+      maxAgeMs: 30 * 24 * 60 * 60 * 1000,
+    });
+
+    if (cached) {
+      // Background refresh (best effort; never crash)
+      void (async () => {
+        try {
+          const locked = await tryLockReportRefresh({ userId, videoId: safeVideoId, reportType, lockMs });
+          if (!locked) return;
+
+          const payload = await generateReport({
+            analyticsSummaryCompact,
+            videoTitle: data.title,
+            isShort,
+          });
+
+          await upsertReportCache({
+            userId,
+            videoId: safeVideoId,
+            reportType,
+            payload,
+            source: "nvidia",
+          });
+        } catch (bgErr) {
+          console.warn("[analytics] background refresh failed", bgErr);
+        }
+      })();
+
+      return res.json({
+        summary: cached.summary,
+        growth: cached.growth,
+        improvements: safeParseImprovements(cached.improvements),
+        source: cached.source ?? "cached",
+        generatedAt: cached.createdAt.toISOString(),
+      });
+    }
+
+    const premium = isPremium(req.user!);
+    if (!premium) {
+      const existingFree = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { freeVideoReportUsedAt: true, freeVideoReportVideoId: true },
+      });
+      if (existingFree?.freeVideoReportUsedAt) {
+        return res.status(402).json({
+          error: "free_video_report_used",
+          message: "Free accounts get one video report total. Upgrade for more reports.",
+        });
+      }
+    }
+
     const payload = await generateReport({
       analyticsSummaryCompact,
       videoTitle: data.title,
@@ -297,14 +263,22 @@ analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest
       source: "nvidia",
     });
 
+    if (!premium) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          freeVideoReportUsedAt: new Date(),
+          freeVideoReportVideoId: safeVideoId,
+        },
+      });
+    }
+
     return res.json({
-      report: {
-        summary: payload.executiveSummary,
-        growth: payload.growthOpportunities.join("\n"),
-        improvements: payload.contentRecommendations,
-        generatedAt: new Date().toISOString(),
-      },
-      canRegenerate: false,
+      summary: payload.executiveSummary,
+      growth: payload.growthOpportunities.join("\n"),
+      improvements: payload.contentRecommendations,
+      source: "nvidia",
+      generatedAt: new Date().toISOString(),
     });
   } catch (err) {
     console.error("[analytics] failed to generate video report", err);
@@ -312,48 +286,7 @@ analyticsRouter.post("/video/:id/report", requireAuth, async (req: AuthedRequest
   }
 });
 
-// GET channel-specific cached report
 analyticsRouter.get("/channel/report", requireAuth, async (req: AuthedRequest, res) => {
-  if (!isPremium(req.user!)) {
-    return res.status(402).json({ error: "premium_required" });
-  }
-  if (!youtubeRequired(res, Boolean(req.user!.youtubeRefreshToken))) return;
-
-  const userId = req.user!.id;
-  const scopeId = req.user!.youtubeChannelId ?? "channel";
-  const reportType = "channel_v2";
-
-  try {
-    const cached = await getCachedReportOrNull({
-      userId,
-      videoId: scopeId,
-      reportType,
-      maxAgeMs: 30 * 24 * 60 * 60 * 1000, // 30 days
-    });
-
-    if (cached) {
-      const ageMs = Date.now() - cached.createdAt.getTime();
-      const canRegenerate = ageMs >= 30 * 24 * 60 * 60 * 1000;
-      return res.json({
-        report: {
-          summary: cached.summary,
-          growth: cached.growth,
-          improvements: safeParseImprovements(cached.improvements),
-          generatedAt: cached.createdAt.toISOString(),
-        },
-        canRegenerate,
-      });
-    }
-
-    return res.json({ report: null, canRegenerate: true });
-  } catch (err) {
-    console.error("[analytics] failed to fetch channel report", err);
-    return res.status(500).json({ error: "failed_to_fetch_channel_report" });
-  }
-});
-
-// POST generate/refresh channel AI report
-analyticsRouter.post("/channel/report", requireAuth, async (req: AuthedRequest, res) => {
   if (!isPremium(req.user!)) {
     return res.status(402).json({ error: "premium_required" });
   }
@@ -365,18 +298,18 @@ analyticsRouter.post("/channel/report", requireAuth, async (req: AuthedRequest, 
   const reportType = "channel_v2";
 
   try {
-    // Enforce 30-day regeneration limit
     const cached = await getCachedReportOrNull({
       userId,
       videoId: scopeId,
       reportType,
-      maxAgeMs: 30 * 24 * 60 * 60 * 1000, // 30 days
+      maxAgeMs: 3 * 24 * 60 * 60 * 1000,
     });
-
     if (cached) {
-      return res.status(403).json({
-        error: "already_generated",
-        message: "You can only generate a channel report once every 30 days.",
+      return res.json({
+        summary: cached.summary,
+        growth: cached.growth,
+        improvements: safeParseImprovements(cached.improvements),
+        source: cached.source ?? "cached",
       });
     }
 
@@ -436,16 +369,14 @@ analyticsRouter.post("/channel/report", requireAuth, async (req: AuthedRequest, 
     });
 
     return res.json({
-      report: {
-        summary: payload.executiveSummary,
-        growth: payload.analyticsExplanation,
-        improvements: payload.contentRecommendations,
-        generatedAt: new Date().toISOString(),
-      },
-      canRegenerate: false,
+      summary: payload.executiveSummary,
+      growth: payload.analyticsExplanation,
+      improvements: payload.contentRecommendations,
+      report: payload,
+      source: "nvidia",
     });
   } catch (err) {
-    console.error("[analytics] channel AI report generation failed", err);
+    console.error("[analytics] channel AI report failed", err);
     return res.status(502).json({ error: "channel_report_failed" });
   }
 });

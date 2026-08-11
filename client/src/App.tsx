@@ -36,7 +36,6 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/terms" element={<TermsPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/onboarding/cpin" element={<CpinOnboardingPage />} />
           <Route element={<AppShell />}>
@@ -47,6 +46,7 @@ export function App() {
             <Route path="analysis" element={<AnalysisPage />} />
             <Route path="report" element={<ReportPage />} />
             <Route path="subscription" element={<SubscriptionPage />} />
+            <Route path="terms" element={<TermsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

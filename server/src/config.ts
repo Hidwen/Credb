@@ -5,7 +5,6 @@ const envSchema = z.object({
   DATABASE_URL: z.string().default("file:./dev.db"),
   PORT: z.coerce.number().default(3001),
   CLIENT_ORIGIN: z.string().default("https://credb.vercel.app"),
-  SERVER_URL: z.string().default("https://server-production-9bd3.up.railway.app"),
   JWT_SECRET: z.string().min(16).default("dev-only-change-me-please-123456"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),

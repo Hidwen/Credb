@@ -122,14 +122,3 @@ model Notification {
 
   @@index([userId, seenAt, createdAt])
 }
-
-model DeviceLimit {
-  id            String    @id @default(cuid())
-  deviceId      String    @unique
-  chatCount     Int       @default(0)
-  chatResetAt   DateTime?
-  reportCount   Int       @default(0)
-  reportResetAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-}

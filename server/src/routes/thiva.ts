@@ -54,8 +54,6 @@ function compactSnapshotSummary(snapshot: any, videoSnapshot: any, fallback: str
     .join("; ");
 }
 
-import { checkCreditLimits, consumeCredit } from "../services/deviceLimit.js";
-
 thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
   const messages = (req.body?.messages ?? []) as { role: string; content: string }[];
   if (!Array.isArray(messages) || messages.length === 0) {
@@ -73,16 +71,13 @@ thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
 
   const premium = isPremium(req.user!);
   if (!premium) {
-    // 1. Check Device/IP limits (Abuse protection)
-    const limitCheck = await checkCreditLimits(req, "chat");
-    if (!limitCheck.ok) {
+    const ipAllowed = limitFreeIp(req, 3);
+    if (!ipAllowed.ok) {
       return res.status(429).json({
-        error: limitCheck.error,
-        reply: limitCheck.message,
+        error: "thiva_ip_limit_reached",
+        reply: "This IP has reached today's free Thiva limit. Please try again tomorrow.",
       });
     }
-
-    // 2. Check User Daily limit
     const now = new Date();
     const resetAt = req.user!.thivaFreeDailyResetAt;
     const freshWindow = !resetAt || resetAt.getTime() <= now.getTime();
@@ -91,13 +86,10 @@ thivaRouter.post("/chat", requireAuth, async (req: AuthedRequest, res) => {
       const nextReset = resetAt && resetAt.getTime() > now.getTime() ? resetAt : new Date(now.getTime() + 24 * 60 * 60 * 1000);
       return res.status(429).json({
         error: "thiva_daily_limit_reached",
-        reply: `You have used today's 3 free Thiva messages. Please come back tomorrow or upgrade for more access.`,
+        reply: "You have used today's 3 free Thiva messages. Please come back tomorrow or upgrade for more access.",
         resetAt: nextReset.toISOString(),
       });
     }
-
-    // Consume limits
-    await consumeCredit(req, "chat");
     await prisma.user.update({
       where: { id: req.user!.id },
       data: {
