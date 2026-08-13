@@ -44,7 +44,7 @@ export function TermsPage() {
           <ul className="list-disc pl-5 mt-2 space-y-1">
             <li><strong>Manual Billings:</strong> CreDB does not perform automated recurring credit card charges. Users purchase time-based access blocks (30 days for monthly tier, 365 days for yearly tier).</li>
             <li><strong>Expiration:</strong> Premium features will automatically return a 402 Payment Required status and lock access once your subscription window expires. You must purchase another block to continue using premium features.</li>
-            <li><strong>Pricing:</strong> Pricing packages are subject to change and are dynamically reflected in the App from our Stripe gateway config.</li>
+            <li><strong>Pricing:</strong> Pricing packages are subject to change and are dynamically reflected in the App from our PayPal billing config.</li>
           </ul>
         </section>
 

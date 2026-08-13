@@ -63,17 +63,31 @@ export function SubscriptionPage() {
 
   useEffect(() => {
     void api<Status>("/api/billing/status").then(setStatus);
-    if (params.get("success")) setNote("Payment received. Premium will activate shortly after the network confirms it.");
+    if (params.get("paypal") === "return" || params.get("success")) {
+      setNote("Payment approved. We are finalizing your subscription now.");
+      const orderId = params.get("token") || params.get("orderId") || params.get("paypalOrderId");
+      if (orderId) {
+        void api<{ ok: boolean; plan?: string; endsAt?: string }>("/api/billing/paypal/finalize", {
+          method: "POST",
+          json: { orderId },
+        }).then(async (result) => {
+          if (result.ok) {
+            setNote("Payment confirmed. Premium is now active.");
+            await api<Status>("/api/billing/status").then(setStatus);
+          }
+        }).catch(() => setNote("Payment was received, but final confirmation is still syncing."));
+      }
+    }
     if (params.get("canceled")) setNote("Checkout canceled.");
     if (params.get("reason") === "thiva") setNote("Thiva is included with Premium.");
   }, [params]);
 
   async function checkout(plan: "trial" | "weekly" | "monthly" | "yearly") {
-    const r = await api<{ paymentUrl: string | null }>("/api/billing/checkout", {
+    const r = await api<{ approvalUrl: string | null }>("/api/billing/checkout", {
       method: "POST",
       json: { plan },
     });
-    if (r.paymentUrl) window.location.href = r.paymentUrl;
+    if (r.approvalUrl) window.location.href = r.approvalUrl;
     else setNote("Payment checkout could not start.");
   }
 
@@ -82,7 +96,7 @@ export function SubscriptionPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold text-white">Subscription</h1>
         <p className="max-w-3xl text-sm leading-relaxed text-slate-400">
-          Choose a crypto subscription plan that fits your workflow. Premium expires automatically at the end of the paid window, and you can see the expiry date here anytime.
+          Choose a PayPal subscription plan that fits your workflow. Premium expires automatically at the end of the paid window, and you can see the expiry date here anytime.
         </p>
       </div>
 
@@ -155,10 +169,10 @@ export function SubscriptionPage() {
       <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-4 sm:p-5 text-sm text-slate-300">
         <div className="flex items-center gap-2 font-semibold text-white">
           <Shield className="h-4 w-4 text-cyan-300" />
-          No automatic renewal
+          Manual renewal
         </div>
         <p className="mt-2 leading-relaxed">
-          All purchases are non-refundable and expire automatically at the end of the selected period.
+          All purchases are non-refundable and expire automatically at the end of the selected period. PayPal approval only starts the checkout; premium is granted after the server verifies and captures the order.
         </p>
       </div>
     </div>

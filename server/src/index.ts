@@ -22,6 +22,7 @@ app.use(
   }),
 );
 app.use(cookieParser());
+app.use("/api/billing/paypal/webhook", express.raw({ type: "application/json" }));
 // Default JSON body limit
 app.use(express.json({ limit: "12mb" }));
 
@@ -45,7 +46,7 @@ const authLimiter = rateLimit({
 
 // Apply rate limiters
 app.use("/api", (req, res, next) => {
-  if (req.path === "/billing/webhook") return next();
+  if (req.path === "/billing/paypal/webhook") return next();
   return generalLimiter(req, res, next);
 });
 
