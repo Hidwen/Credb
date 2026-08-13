@@ -162,6 +162,15 @@ body {
   letter-spacing: -0.01em;
 }
 
+.subscription-action {
+  color: #ffffff !important;
+}
+
+.subscription-action:hover,
+.subscription-action:disabled {
+  color: #ffffff !important;
+}
+
 .app-content input,
 .app-content select,
 .app-content textarea {
