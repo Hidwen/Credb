@@ -14,10 +14,6 @@ type Comment = {
   threadId?: string;
 };
 
-function SkeletonBar({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-white/5 ${className}`} />;
-}
-
 export function VideoDetailPage() {
   const { id = "" } = useParams();
   const { me } = useAuth();
@@ -203,17 +199,9 @@ export function VideoDetailPage() {
 
             <div className="max-h-[500px] space-y-3.5 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
               {loadingComments ? (
-                <div className="space-y-3 py-2">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="flex gap-3 rounded-xl border border-white/5 bg-black/20 p-3.5">
-                      <SkeletonBar className="h-8 w-8 rounded-full" />
-                      <div className="flex-1 space-y-2">
-                        <SkeletonBar className="h-3 w-32" />
-                        <SkeletonBar className="h-3 w-full" />
-                        <SkeletonBar className="h-3 w-4/5" />
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
+                  <span>Loading comments library...</span>
                 </div>
               ) : sortedComments.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-white/5 bg-black/10 py-12 text-center text-xs text-slate-500">
@@ -265,10 +253,9 @@ export function VideoDetailPage() {
                 Free accounts get one short video report total. Premium accounts can regenerate reports anytime. Reports are cached for 30 days.
               </p>
               {videoReportLoading ? (
-                <div className="space-y-3 py-2">
-                  <SkeletonBar className="h-24 w-full rounded-xl" />
-                  <SkeletonBar className="h-10 w-full rounded-xl" />
-                  <SkeletonBar className="h-10 w-full rounded-xl" />
+                <div className="flex flex-col items-center gap-2 py-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-cyan-400" />
+                  <span className="text-[10px] text-slate-400">Thiva is analyzing this video...</span>
                 </div>
               ) : videoReport ? (
                 <div className="space-y-3">

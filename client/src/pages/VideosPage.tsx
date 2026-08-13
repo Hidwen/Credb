@@ -14,18 +14,6 @@ type Video = {
   publishedAt: string;
 };
 
-function SkeletonCard() {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[var(--color-surface)]/60">
-      <div className="aspect-video w-full animate-pulse bg-white/5" />
-      <div className="space-y-3 p-4">
-        <div className="h-4 w-5/6 animate-pulse rounded bg-white/10" />
-        <div className="h-3 w-1/2 animate-pulse rounded bg-white/10" />
-      </div>
-    </div>
-  );
-}
-
 export function VideosPage() {
   const [items, setItems] = useState<Video[]>([]);
   const [source, setSource] = useState<string>("");
@@ -103,7 +91,7 @@ export function VideosPage() {
         ))}
 
         {/* Published Videos List */}
-        {!items.length && !source ? Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />) : items.map((v) => (
+        {items.map((v) => (
           <Link
             key={v.id}
             to={`/videos/${encodeURIComponent(v.id)}`}

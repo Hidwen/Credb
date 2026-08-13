@@ -25,10 +25,6 @@ type ChannelReport = {
   };
 };
 
-function SkeletonLine({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-white/5 ${className}`} />;
-}
-
 export function ReportPage() {
   const { me } = useAuth();
   const nav = useNavigate();
@@ -125,24 +121,11 @@ export function ReportPage() {
       </div>
 
       {loading || generating ? (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-4 lg:col-span-2">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6">
-                <SkeletonLine className="h-4 w-40" />
-                <SkeletonLine className="mt-4 h-3 w-full" />
-                <SkeletonLine className="mt-3 h-3 w-11/12" />
-                <SkeletonLine className="mt-3 h-3 w-10/12" />
-              </div>
-            ))}
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-6 space-y-3">
-            <SkeletonLine className="h-4 w-28" />
-            <div className="space-y-2 pt-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <SkeletonLine key={i} className="h-10 w-full rounded-xl" />
-              ))}
-            </div>
+        <div className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/60 p-12 text-center flex flex-col items-center justify-center space-y-4">
+          <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-white">{generating ? "Thiva is generating your channel report..." : "Loading cached channel report..."}</p>
+            <p className="text-xs text-slate-500">Using compact analytics only, no raw sensitive data.</p>
           </div>
         </div>
       ) : failed ? (
