@@ -90,3 +90,27 @@ body {
     animation: none !important;
   }
 }
+
+/* Dark scrollbars for horizontal video rails and panels */
+* {
+  scrollbar-color: rgba(148, 163, 184, 0.32) rgba(255, 255, 255, 0.04);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border-radius: 999px;
+  border: 2px solid rgba(5, 7, 11, 0.85);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}

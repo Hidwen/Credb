@@ -110,7 +110,7 @@ export function AnalysisPage() {
   // 2. Fetch video specific deep analytics when selectedVideo changes
   useEffect(() => {
     if (!selectedVideo) return;
-    
+
     setLoadingAnalytics(true);
     api<VideoAnalytics>(`/api/analytics/video/${encodeURIComponent(selectedVideo.id)}`)
       .then((res) => {
@@ -124,6 +124,8 @@ export function AnalysisPage() {
         setLoadingAnalytics(false);
       });
   }, [selectedVideo]);
+
+  const showInitialLoading = loadingVideos || (!analytics && loadingAnalytics);
 
   return (
     <div className="space-y-6">
@@ -197,7 +199,7 @@ export function AnalysisPage() {
         )}
       </div>
 
-      {loadingAnalytics || !analytics ? (
+      {showInitialLoading ? (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -218,6 +220,14 @@ export function AnalysisPage() {
         </div>
       ) : (
         <div className="space-y-6">
+          {loadingAnalytics && analytics && (
+            <div className="pointer-events-none fixed inset-0 z-10 bg-black/10">
+              <div className="absolute inset-x-4 top-20 mx-auto flex max-w-fit items-center gap-2 rounded-full border border-white/10 bg-black/60 px-3 py-1 text-xs text-slate-200 shadow-lg backdrop-blur">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" />
+                Updating analytics
+              </div>
+            </div>
+          )}
           
           {/* Dashboard Summary Cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
