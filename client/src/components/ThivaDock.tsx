@@ -92,7 +92,7 @@ export function ThivaDock() {
         onClick={() => {
           setOpen(true);
         }}
-        className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-cyan-300/35 bg-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 shadow-xl shadow-cyan-500/20 transition hover:bg-cyan-200 md:bottom-8 md:right-8"
+        className="fixed bottom-24 right-5 z-40 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-xl shadow-slate-950/10 transition hover:-translate-y-0.5 hover:bg-slate-50 md:bottom-8 md:right-8"
       >
         <Sparkles className="h-4 w-4" />
         Thiva
@@ -100,21 +100,21 @@ export function ThivaDock() {
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/55 p-3 backdrop-blur-sm md:items-center md:p-8">
-          <section className="flex h-[min(680px,88vh)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#10141d] shadow-2xl shadow-black/70">
-            <header className="border-b border-white/10 bg-gradient-to-r from-cyan-400/12 via-white/[0.03] to-emerald-400/10 px-4 py-4">
+          <section className="credb-panel flex h-[min(680px,88vh)] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem]">
+            <header className="border-b border-[var(--color-border)] bg-white/80 px-4 py-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-200">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-100 bg-sky-50 text-[var(--color-accent)]">
                     <Bot className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="text-sm font-bold text-white">Thiva</div>
-                    <div className="text-xs text-slate-400">Private creator assistant</div>
+                    <div className="text-sm font-semibold text-slate-950">Thiva</div>
+                    <div className="text-xs text-slate-500">Private creator assistant</div>
                   </div>
                 </div>
                 <button
                   type="button"
-                  className="rounded-lg p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                  className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-950/5 hover:text-slate-950"
                   onClick={() => setOpen(false)}
                   aria-label="Close Thiva"
                 >
@@ -130,12 +130,12 @@ export function ThivaDock() {
                     <div
                       className={
                         m.role === "user"
-                          ? "max-w-[82%] rounded-2xl rounded-tr-md bg-cyan-300 px-4 py-3 text-sm font-medium text-slate-950"
-                          : "max-w-[88%] rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.045] px-4 py-3 text-sm text-slate-100"
+                          ? "max-w-[82%] rounded-2xl rounded-tr-md bg-slate-950 px-4 py-3 text-sm font-medium text-white"
+                          : "max-w-[88%] rounded-2xl rounded-tl-md border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-700"
                       }
                     >
                       {m.role === "assistant" && (
-                        <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-cyan-200/80">
+                        <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--color-accent)]">
                           <MessageCircle className="h-3.5 w-3.5" />
                           Thiva
                         </div>
@@ -146,7 +146,7 @@ export function ThivaDock() {
                 ))}
                 {busy && (
                   <div className="flex justify-start">
-                    <div className="rounded-2xl rounded-tl-md border border-white/10 bg-white/[0.045] px-4 py-3 text-sm text-slate-300">
+                      <div className="rounded-2xl rounded-tl-md border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-600">
                       Thinking...
                     </div>
                   </div>
@@ -155,7 +155,7 @@ export function ThivaDock() {
               </div>
             </div>
 
-            <div className="border-t border-white/10 bg-black/20 p-3">
+            <div className="border-t border-[var(--color-border)] bg-white/80 p-3">
               <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
                 {starterPrompts.map((prompt) => (
                   <button
@@ -163,14 +163,14 @@ export function ThivaDock() {
                     type="button"
                     disabled={busy}
                     onClick={() => void send(prompt)}
-                    className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-slate-300 transition hover:border-cyan-300/40 hover:text-white disabled:opacity-50"
+                    className="shrink-0 rounded-full border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs text-slate-600 transition hover:border-slate-300 hover:text-slate-950 disabled:opacity-50"
                   >
                     {prompt}
                   </button>
                 ))}
               </div>
-              <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-[#080b10] p-2">
-                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.04] text-slate-400 sm:flex">
+              <div className="flex items-end gap-2 rounded-2xl border border-[var(--color-border)] bg-white p-2">
+                <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-950/5 text-slate-500 sm:flex">
                   <UserRound className="h-4 w-4" />
                 </div>
                 <textarea
@@ -184,13 +184,13 @@ export function ThivaDock() {
                   }}
                   placeholder="Message Thiva..."
                   rows={1}
-                  className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500"
+                  className="max-h-28 min-h-9 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400"
                 />
                 <button
                   type="button"
                   disabled={busy || !input.trim()}
                   onClick={() => void send()}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-300 text-slate-950 transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Send message"
                 >
                   <SendHorizontal className="h-4 w-4" />
