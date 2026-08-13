@@ -1,5 +1,5 @@
+import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
-import { Sparkles } from "lucide-react";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { AppShell } from "./layout/AppShell";
 import { LoginPage } from "./pages/LoginPage";
@@ -18,28 +18,7 @@ import { TermsPage } from "./pages/TermsPage";
 function RequireAuth() {
   const { me, loading } = useAuth();
   const loc = useLocation();
-  if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center px-6">
-        <div className="credb-panel credb-glow w-full max-w-sm rounded-[2rem] px-6 py-8 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white shadow-sm">
-            <img src="/credblogo.png" alt="CreDB" className="h-11 w-11 object-contain" />
-          </div>
-          <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-sky-500/15 bg-sky-500/8 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-sky-700">
-            <Sparkles className="h-3.5 w-3.5" />
-            Loading workspace
-          </div>
-          <div className="mt-4 text-2xl font-semibold tracking-tight text-slate-950">Preparing CreDB</div>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Syncing your creator dashboard, notifications, and premium state.
-          </p>
-          <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-slate-200">
-            <div className="h-full w-3/5 rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-blue-500 animate-credb-pulse" />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return null;
   if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   if (!me.cpinSet && loc.pathname !== "/onboarding/cpin") {
     return <Navigate to="/onboarding/cpin" replace />;
@@ -47,10 +26,36 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-export function App() {
+function AppRoutes() {
+  const location = useLocation();
+  const seenIntroKey = "credb_seen_intro";
+  const introDone = useRef(false);
+  const [visible, setVisible] = useState(true);
+  const [durationMs, setDurationMs] = useState(8000);
+
+  useEffect(() => {
+    const firstVisit = !window.localStorage.getItem(seenIntroKey);
+    if (firstVisit && !introDone.current) {
+      setDurationMs(8000);
+      window.localStorage.setItem(seenIntroKey, "1");
+      introDone.current = true;
+      setVisible(true);
+      const t = window.setTimeout(() => setVisible(false), 8500);
+      return () => window.clearTimeout(t);
+    }
+    if (introDone.current) {
+      setDurationMs(3000);
+      setVisible(true);
+      const t = window.setTimeout(() => setVisible(false), 3500);
+      return () => window.clearTimeout(t);
+    }
+    introDone.current = true;
+    setVisible(false);
+  }, [location.pathname]);
+
   return (
-    <AuthProvider>
-      <SplashOverlay />
+    <>
+      <SplashOverlay visible={visible} durationMs={durationMs} />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
@@ -69,6 +74,14 @@ export function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
     </AuthProvider>
   );
 }
