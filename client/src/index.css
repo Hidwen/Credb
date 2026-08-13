@@ -41,10 +41,20 @@ body {
 
 .app-content {
   color: #0f172a;
+  font-family: "Inter", "SF Pro Display", "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+}
+
+.app-display {
+  font-family: "Georgia", "Times New Roman", serif;
+  letter-spacing: -0.03em;
 }
 
 .app-content .text-white {
   color: #0f172a !important;
+}
+
+.app-content .text-black {
+  color: #000 !important;
 }
 
 .app-content .text-slate-400,
@@ -63,6 +73,35 @@ body {
 .app-content .border-white\/10,
 .app-content .border-white\/5 {
   border-color: var(--color-border) !important;
+}
+
+.app-content .bg-black\/40,
+.app-content .bg-black\/30,
+.app-content .bg-black\/25,
+.app-content .bg-black\/20,
+.app-content .bg-black\/5 {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.app-content .credb-panel,
+.app-content .rounded-2xl,
+.app-content .rounded-xl,
+.app-content .rounded-lg {
+  box-shadow:
+    0 18px 50px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.app-content h1,
+.app-content h2,
+.app-content h3 {
+  font-family: "Georgia", "Times New Roman", serif;
+  color: #000 !important;
+  letter-spacing: -0.03em;
+}
+
+.app-content button {
+  letter-spacing: -0.01em;
 }
 
 .app-content input,
