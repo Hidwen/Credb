@@ -39,6 +39,43 @@ body {
   backdrop-filter: blur(24px) saturate(180%);
 }
 
+.app-content {
+  color: #0f172a;
+}
+
+.app-content .text-white {
+  color: #0f172a !important;
+}
+
+.app-content .text-slate-400,
+.app-content .text-slate-500 {
+  color: #64748b !important;
+}
+
+.app-content .text-slate-300 {
+  color: #334155 !important;
+}
+
+.app-content .text-slate-200 {
+  color: #1e293b !important;
+}
+
+.app-content .border-white\/10,
+.app-content .border-white\/5 {
+  border-color: var(--color-border) !important;
+}
+
+.app-content input,
+.app-content select,
+.app-content textarea {
+  color: #0f172a;
+}
+
+.app-content input::placeholder,
+.app-content textarea::placeholder {
+  color: #94a3b8;
+}
+
 .credb-grid {
   background-image:
     linear-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px),
