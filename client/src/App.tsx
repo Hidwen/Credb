@@ -27,17 +27,10 @@ function RequireAuth() {
 }
 
 function AppRoutes() {
-  const seenIntroKey = "credb_seen_intro";
   const [visible, setVisible] = useState(true);
   const [durationMs] = useState(6000);
 
   useEffect(() => {
-    const firstVisit = !window.localStorage.getItem(seenIntroKey);
-    if (!firstVisit) {
-      setVisible(false);
-      return;
-    }
-    window.localStorage.setItem(seenIntroKey, "1");
     setVisible(true);
     const t = window.setTimeout(() => setVisible(false), 6500);
     return () => window.clearTimeout(t);
