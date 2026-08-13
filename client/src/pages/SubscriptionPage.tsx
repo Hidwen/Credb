@@ -96,7 +96,7 @@ export function SubscriptionPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold text-white">Subscription</h1>
         <p className="max-w-3xl text-sm leading-relaxed text-slate-400">
-          Choose a PayPal subscription plan that fits your workflow. Premium expires automatically at the end of the paid window, and you can see the expiry date here anytime.
+          Choose a subscription plan that fits your workflow. Premium expires automatically at the end of the paid window, and you can see the expiry date here anytime.
         </p>
       </div>
 
@@ -172,7 +172,7 @@ export function SubscriptionPage() {
           Manual renewal
         </div>
         <p className="mt-2 leading-relaxed">
-          All purchases are non-refundable and expire automatically at the end of the selected period. PayPal approval only starts the checkout; premium is granted after the server verifies and captures the order.
+          All purchases are non-refundable and expire automatically at the end of the selected period. 
         </p>
       </div>
     </div>
