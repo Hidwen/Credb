@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 
 export function SplashOverlay() {
   const [visible, setVisible] = useState(true);
@@ -8,8 +8,8 @@ export function SplashOverlay() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setFadeOut(true);
-      setTimeout(() => setVisible(false), 800);
-    }, 6000);
+      setTimeout(() => setVisible(false), 650);
+    }, 2600);
     return () => clearTimeout(timer);
   }, []);
 
@@ -17,55 +17,59 @@ export function SplashOverlay() {
 
   return (
     <div
-      className={
-        "fixed inset-0 z-[60] flex flex-col items-center justify-center bg-[var(--color-canvas)] transition-opacity duration-800 " +
-        (fadeOut ? "opacity-0" : "opacity-100")
-      }
+      className={[
+        "fixed inset-0 z-[60] overflow-hidden bg-[linear-gradient(180deg,#f8fbff_0%,#eef4fb_58%,#e8eef7_100%)] transition-opacity duration-700",
+        fadeOut ? "opacity-0" : "opacity-100",
+      ].join(" ")}
     >
-      {/* Animated background orbs */}
-      <div className="absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 -left-40 h-[500px] w-[500px] animate-pulse rounded-full bg-cyan-500/5 blur-3xl" />
-        <div className="absolute -bottom-40 -right-40 h-[400px] w-[400px] animate-pulse rounded-full bg-violet-500/5 blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-cyan-400/5 blur-3xl" />
+      <div className="absolute inset-0 opacity-70">
+        <div className="absolute left-[-8%] top-[-8%] h-72 w-72 rounded-full bg-sky-300/40 blur-3xl animate-credb-float" />
+        <div className="absolute right-[-5%] top-[10%] h-80 w-80 rounded-full bg-indigo-300/30 blur-3xl animate-credb-float" style={{ animationDelay: "1.3s" }} />
+        <div className="absolute bottom-[-10%] left-[18%] h-96 w-96 rounded-full bg-cyan-200/40 blur-3xl animate-credb-float" style={{ animationDelay: "0.7s" }} />
       </div>
 
-      {/* CreDB Logo text with entrance animation */}
-      <div className="relative z-10 flex flex-col items-center gap-4">
-        <div
-          className="animate-fade-in-down opacity-0"
-          style={{ animationDelay: "0.3s", animationFillMode: "forwards" }}
-        >
-          <h1 className="text-6xl font-bold tracking-tight text-white md:text-7xl">
-            <span className="bg-gradient-to-r from-cyan-300 via-violet-300 to-cyan-200 bg-clip-text text-transparent">
-              CreDB
-            </span>
-          </h1>
-        </div>
-        <div
-          className="animate-fade-in opacity-0"
-          style={{ animationDelay: "1.2s", animationFillMode: "forwards" }}
-        >
-          <p className="text-sm font-medium tracking-widest text-slate-500 uppercase">
-            Creator Dashboard
-          </p>
-        </div>
-        <div
-          className="mt-4 animate-fade-in opacity-0"
-          style={{ animationDelay: "2.0s", animationFillMode: "forwards" }}
-        >
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-400" style={{ animationDelay: "0s" }} />
-            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-violet-400" style={{ animationDelay: "0.15s" }} />
-            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-400" style={{ animationDelay: "0.3s" }} />
+      <div className="absolute inset-x-0 top-0 h-px overflow-hidden">
+        <div className="h-px w-1/2 bg-gradient-to-r from-transparent via-sky-500/70 to-transparent animate-credb-sweep" />
+      </div>
+
+      <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 text-center">
+        <div className="credb-panel credb-glow w-full max-w-md rounded-[2rem] px-6 py-8 sm:px-10 sm:py-10">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-[1.5rem] bg-white shadow-[0_14px_40px_rgba(15,23,42,0.12)]">
+            <img src="/credblogo.png" alt="CreDB" className="h-14 w-14 object-contain" />
           </div>
-        </div>
-        <div
-          className="absolute -bottom-16 animate-fade-in opacity-0"
-          style={{ animationDelay: "3s", animationFillMode: "forwards" }}
-        >
-          <div className="flex items-center gap-2 text-[10px] text-slate-600">
-            <Sparkles className="h-3 w-3 text-cyan-400/50" />
-            <span>Preparing your dashboard...</span>
+          <div className="mt-6 flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.35em] text-slate-500">
+            <Sparkles className="h-3.5 w-3.5 text-sky-500" />
+            Creator Growth OS
+          </div>
+          <h1 className="mt-4 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
+            CreDB
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600">
+            A focused command center for solo creators. Track, publish, and grow with a cleaner, calmer workflow.
+          </p>
+
+          <div className="mt-7 grid gap-3 text-left sm:grid-cols-3">
+            {[
+              "Channel insights",
+              "Smart publishing",
+              "Premium creator tools",
+            ].map((item, index) => (
+              <div
+                key={item}
+                className="rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 text-xs font-medium text-slate-700 shadow-sm"
+                style={{ animationDelay: `${index * 120}ms` }}
+              >
+                {item}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-7 flex items-center justify-center gap-2 text-xs font-medium text-slate-500">
+            <ArrowUpRight className="h-3.5 w-3.5 text-sky-500" />
+            Preparing your workspace
+          </div>
+          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+            <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-blue-500 animate-credb-pulse" />
           </div>
         </div>
       </div>
