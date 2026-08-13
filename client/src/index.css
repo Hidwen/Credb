@@ -3,13 +3,13 @@
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-canvas: #eef2f7;
-  --color-surface: #f7f8fb;
-  --color-elevated: #ffffff;
-  --color-border: #d8e0ea;
-  --color-muted: #64748b;
-  --color-accent: #0ea5e9;
-  --color-accent2: #2563eb;
+  --color-canvas: #05070b;
+  --color-surface: #0b1017;
+  --color-elevated: #111822;
+  --color-border: #1c2633;
+  --color-muted: #8b95a5;
+  --color-accent: #58c7ff;
+  --color-accent2: #8ea4ff;
 }
 
 html,
@@ -19,39 +19,31 @@ body,
 }
 
 body {
-  @apply bg-[var(--color-canvas)] text-slate-900 font-sans antialiased;
+  @apply bg-[var(--color-canvas)] text-slate-100 font-sans antialiased;
   background:
-    radial-gradient(circle at 12% 18%, rgba(14, 165, 233, 0.14), transparent 26%),
-    radial-gradient(circle at 88% 8%, rgba(37, 99, 235, 0.12), transparent 24%),
-    radial-gradient(circle at 50% 0%, rgba(15, 23, 42, 0.05), transparent 35%),
-    linear-gradient(180deg, #f8fbff 0%, #eef2f7 42%, #e9eef5 100%);
+    radial-gradient(circle at top, rgba(88, 199, 255, 0.16), transparent 26%),
+    radial-gradient(circle at 85% 0%, rgba(142, 164, 255, 0.12), transparent 24%),
+    linear-gradient(180deg, #070a0f 0%, #05070b 55%, #040509 100%);
 }
 
 ::selection {
-  background: rgba(14, 165, 233, 0.2);
+  background: rgba(88, 199, 255, 0.22);
 }
 
 .credb-panel {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.72));
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: linear-gradient(180deg, rgba(17, 24, 34, 0.9), rgba(11, 16, 23, 0.86));
+  border: 1px solid rgba(148, 163, 184, 0.14);
   box-shadow:
-    0 24px 60px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    0 24px 80px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(18px);
 }
 
-.credb-glow {
-  position: relative;
-}
-
-.credb-glow::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(37, 99, 235, 0.08), rgba(255, 255, 255, 0));
-  opacity: 0.45;
-  pointer-events: none;
+.credb-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 @keyframes credb-float {
@@ -60,13 +52,18 @@ body {
 }
 
 @keyframes credb-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.55; }
+  0%, 100% { transform: scale(1); opacity: 0.58; }
   50% { transform: scale(1.08); opacity: 1; }
 }
 
 @keyframes credb-sweep {
   0% { transform: translateX(-120%); }
   100% { transform: translateX(120%); }
+}
+
+@keyframes credb-orbit {
+  0% { transform: rotate(0deg) translateX(68px) rotate(0deg); }
+  100% { transform: rotate(360deg) translateX(68px) rotate(-360deg); }
 }
 
 .animate-credb-float {
@@ -78,13 +75,18 @@ body {
 }
 
 .animate-credb-sweep {
-  animation: credb-sweep 3.4s linear infinite;
+  animation: credb-sweep 3.8s linear infinite;
+}
+
+.animate-credb-orbit {
+  animation: credb-orbit 9s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-credb-float,
   .animate-credb-pulse,
-  .animate-credb-sweep {
+  .animate-credb-sweep,
+  .animate-credb-orbit {
     animation: none !important;
   }
 }
