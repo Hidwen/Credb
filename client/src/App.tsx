@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { AppShell } from "./layout/AppShell";
@@ -27,31 +27,21 @@ function RequireAuth() {
 }
 
 function AppRoutes() {
-  const location = useLocation();
   const seenIntroKey = "credb_seen_intro";
-  const introDone = useRef(false);
   const [visible, setVisible] = useState(true);
-  const [durationMs, setDurationMs] = useState(8000);
+  const [durationMs] = useState(8000);
 
   useEffect(() => {
     const firstVisit = !window.localStorage.getItem(seenIntroKey);
-    if (firstVisit && !introDone.current) {
-      setDurationMs(8000);
-      window.localStorage.setItem(seenIntroKey, "1");
-      introDone.current = true;
-      setVisible(true);
-      const t = window.setTimeout(() => setVisible(false), 8500);
-      return () => window.clearTimeout(t);
+    if (!firstVisit) {
+      setVisible(false);
+      return;
     }
-    if (introDone.current) {
-      setDurationMs(3000);
-      setVisible(true);
-      const t = window.setTimeout(() => setVisible(false), 3500);
-      return () => window.clearTimeout(t);
-    }
-    introDone.current = true;
-    setVisible(false);
-  }, [location.pathname]);
+    window.localStorage.setItem(seenIntroKey, "1");
+    setVisible(true);
+    const t = window.setTimeout(() => setVisible(false), 8500);
+    return () => window.clearTimeout(t);
+  }, []);
 
   return (
     <>

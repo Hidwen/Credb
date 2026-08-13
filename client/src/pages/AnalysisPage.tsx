@@ -68,6 +68,10 @@ type VideoAnalytics = {
   source: string;
 };
 
+function SkeletonBlock({ className = "" }: { className?: string }) {
+  return <div className={`animate-pulse rounded-2xl bg-white/5 ${className}`} />;
+}
+
 export function AnalysisPage() {
   const { me } = useAuth();
   const nav = useNavigate();
@@ -148,9 +152,16 @@ export function AnalysisPage() {
         <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Published Video Library</h2>
         
         {loadingVideos ? (
-          <div className="flex items-center justify-center py-6 gap-2 text-sm text-slate-400">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-400 border-t-transparent" />
-            <span>Retrieving YouTube uploads...</span>
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex-none w-72 rounded-xl border border-white/5 bg-black/20 p-2.5">
+                <SkeletonBlock className="aspect-video w-full" />
+                <div className="mt-3 space-y-2">
+                  <SkeletonBlock className="h-4 w-5/6" />
+                  <SkeletonBlock className="h-3 w-2/5" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : videos.length === 0 ? (
           <div className="text-center py-8 text-sm text-slate-500">
@@ -187,9 +198,23 @@ export function AnalysisPage() {
       </div>
 
       {loadingAnalytics || !analytics ? (
-        <div className="flex flex-col items-center justify-center py-20 gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-3 border-cyan-400 border-t-transparent" />
-          <span className="text-sm text-slate-400">Compiling advanced analytics data...</span>
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-2xl border border-white/10 bg-[var(--color-surface)]/70 p-5">
+                <SkeletonBlock className="h-3 w-24" />
+                <SkeletonBlock className="mt-3 h-7 w-28" />
+                <SkeletonBlock className="mt-3 h-3 w-20" />
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-6 lg:grid-cols-3">
+            <SkeletonBlock className="h-[420px] lg:col-span-2" />
+            <SkeletonBlock className="h-[420px]" />
+            <SkeletonBlock className="h-[300px]" />
+            <SkeletonBlock className="h-[300px]" />
+            <SkeletonBlock className="h-[300px]" />
+          </div>
         </div>
       ) : (
         <div className="space-y-6">
