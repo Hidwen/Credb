@@ -70,6 +70,33 @@ body {
   color: #1e293b !important;
 }
 
+.app-content .text-cyan-100,
+.app-content .text-cyan-200,
+.app-content .text-cyan-300,
+.app-content .text-violet-100,
+.app-content .text-violet-200,
+.app-content .text-violet-300,
+.app-content .text-emerald-100,
+.app-content .text-emerald-200,
+.app-content .text-emerald-300,
+.app-content .text-rose-100,
+.app-content .text-rose-200,
+.app-content .text-rose-300 {
+  color: #0f172a !important;
+}
+
+.app-content .text-red-200,
+.app-content .text-red-300,
+.app-content .text-red-400 {
+  color: #b91c1c !important;
+}
+
+.app-content .text-sky-100,
+.app-content .text-sky-200,
+.app-content .text-sky-300 {
+  color: #0f172a !important;
+}
+
 .app-content .border-white\/10,
 .app-content .border-white\/5 {
   border-color: var(--color-border) !important;
@@ -81,6 +108,18 @@ body {
 .app-content .bg-black\/20,
 .app-content .bg-black\/5 {
   background-color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.app-content .bg-cyan-500\/10,
+.app-content .bg-cyan-500\/5,
+.app-content .bg-cyan-500\/20,
+.app-content .bg-violet-500\/10,
+.app-content .bg-violet-500\/5,
+.app-content .bg-emerald-500\/10,
+.app-content .bg-emerald-500\/5,
+.app-content .bg-rose-500\/10,
+.app-content .bg-red-500\/10 {
+  background-color: rgba(255, 255, 255, 0.88) !important;
 }
 
 .app-content .credb-panel,
@@ -98,6 +137,25 @@ body {
   font-family: "Georgia", "Times New Roman", serif;
   color: #000 !important;
   letter-spacing: -0.03em;
+}
+
+.app-content h4,
+.app-content h5,
+.app-content h6 {
+  color: #0f172a !important;
+  letter-spacing: -0.02em;
+}
+
+.app-content p,
+.app-content li,
+.app-content span,
+.app-content label,
+.app-content a,
+.app-content button,
+.app-content input,
+.app-content select,
+.app-content textarea {
+  color: #0f172a;
 }
 
 .app-content button {
