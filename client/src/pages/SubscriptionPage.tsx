@@ -179,7 +179,7 @@ export function SubscriptionPage() {
                 type="button"
                 disabled={trialAlreadyUsed}
                 onClick={() => void checkout(plan.plan)}
-                className="mt-5 rounded-full bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-950/10 transition hover:-translate-y-0.5 hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+                className="mt-5 rounded-full bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-950/10 transition hover:-translate-y-0.5 hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-white"
               >
                 {trialAlreadyUsed ? "Trial already used" : plan.plan === "trial" ? "Start trial" : `Buy ${plan.label.toLowerCase()}`}
               </button>
