@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "SF Pro Display", "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-canvas: #eef1f7;
-  --color-surface: #ffffff;
-  --color-elevated: #f7f8fb;
-  --color-border: rgba(15, 23, 42, 0.08);
-  --color-muted: #64748b;
-  --color-accent: #0f62fe;
-  --color-accent2: #5bb6ff;
+  --color-canvas: #05070b;
+  --color-surface: #0b1017;
+  --color-elevated: #111822;
+  --color-border: #1c2633;
+  --color-muted: #8b95a5;
+  --color-accent: #58c7ff;
+  --color-accent2: #8ea4ff;
 }
 
 html,
@@ -19,173 +19,30 @@ body,
 }
 
 body {
-  @apply bg-[var(--color-canvas)] text-slate-900 font-sans antialiased;
+  @apply bg-[var(--color-canvas)] text-slate-100 font-sans antialiased;
   background:
-    radial-gradient(circle at top, rgba(15, 98, 254, 0.18), transparent 26%),
-    radial-gradient(circle at 85% 0%, rgba(91, 182, 255, 0.18), transparent 24%),
-    linear-gradient(180deg, #f7f9fc 0%, #eef2f7 48%, #e9eef6 100%);
+    radial-gradient(circle at top, rgba(88, 199, 255, 0.16), transparent 26%),
+    radial-gradient(circle at 85% 0%, rgba(142, 164, 255, 0.12), transparent 24%),
+    linear-gradient(180deg, #070a0f 0%, #05070b 55%, #040509 100%);
 }
 
 ::selection {
-  background: rgba(15, 98, 254, 0.18);
+  background: rgba(88, 199, 255, 0.22);
 }
 
 .credb-panel {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.62));
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: linear-gradient(180deg, rgba(17, 24, 34, 0.9), rgba(11, 16, 23, 0.86));
+  border: 1px solid rgba(148, 163, 184, 0.14);
   box-shadow:
-    0 24px 60px rgba(15, 23, 42, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(24px) saturate(180%);
-}
-
-.app-content {
-  color: #0f172a;
-  font-family: "Inter", "SF Pro Display", "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
-}
-
-.app-display {
-  font-family: "Georgia", "Times New Roman", serif;
-  letter-spacing: -0.03em;
-}
-
-.app-content .text-white {
-  color: #0f172a !important;
-}
-
-.app-content .text-black {
-  color: #000 !important;
-}
-
-.app-content .text-slate-400,
-.app-content .text-slate-500 {
-  color: #64748b !important;
-}
-
-.app-content .text-slate-300 {
-  color: #334155 !important;
-}
-
-.app-content .text-slate-200 {
-  color: #1e293b !important;
-}
-
-.app-content .text-cyan-100,
-.app-content .text-cyan-200,
-.app-content .text-cyan-300,
-.app-content .text-violet-100,
-.app-content .text-violet-200,
-.app-content .text-violet-300,
-.app-content .text-emerald-100,
-.app-content .text-emerald-200,
-.app-content .text-emerald-300,
-.app-content .text-rose-100,
-.app-content .text-rose-200,
-.app-content .text-rose-300 {
-  color: #0f172a !important;
-}
-
-.app-content .text-red-200,
-.app-content .text-red-300,
-.app-content .text-red-400 {
-  color: #b91c1c !important;
-}
-
-.app-content .text-sky-100,
-.app-content .text-sky-200,
-.app-content .text-sky-300 {
-  color: #0f172a !important;
-}
-
-.app-content .border-white\/10,
-.app-content .border-white\/5 {
-  border-color: var(--color-border) !important;
-}
-
-.app-content .bg-black\/40,
-.app-content .bg-black\/30,
-.app-content .bg-black\/25,
-.app-content .bg-black\/20,
-.app-content .bg-black\/5 {
-  background-color: rgba(255, 255, 255, 0.9) !important;
-}
-
-.app-content .bg-cyan-500\/10,
-.app-content .bg-cyan-500\/5,
-.app-content .bg-cyan-500\/20,
-.app-content .bg-violet-500\/10,
-.app-content .bg-violet-500\/5,
-.app-content .bg-emerald-500\/10,
-.app-content .bg-emerald-500\/5,
-.app-content .bg-rose-500\/10,
-.app-content .bg-red-500\/10 {
-  background-color: rgba(255, 255, 255, 0.88) !important;
-}
-
-.app-content .credb-panel,
-.app-content .rounded-2xl,
-.app-content .rounded-xl,
-.app-content .rounded-lg {
-  box-shadow:
-    0 18px 50px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
-}
-
-.app-content h1,
-.app-content h2,
-.app-content h3 {
-  font-family: "Georgia", "Times New Roman", serif;
-  color: #000 !important;
-  letter-spacing: -0.03em;
-}
-
-.app-content h4,
-.app-content h5,
-.app-content h6 {
-  color: #0f172a !important;
-  letter-spacing: -0.02em;
-}
-
-.app-content p,
-.app-content li,
-.app-content span,
-.app-content label,
-.app-content a,
-.app-content button,
-.app-content input,
-.app-content select,
-.app-content textarea {
-  color: #0f172a;
-}
-
-.app-content button {
-  letter-spacing: -0.01em;
-}
-
-.subscription-action {
-  color: #ffffff !important;
-}
-
-.subscription-action:hover,
-.subscription-action:disabled {
-  color: #ffffff !important;
-}
-
-.app-content input,
-.app-content select,
-.app-content textarea {
-  color: #0f172a;
-}
-
-.app-content input::placeholder,
-.app-content textarea::placeholder {
-  color: #94a3b8;
+    0 24px 80px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(18px);
 }
 
 .credb-grid {
   background-image:
-    linear-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
@@ -231,13 +88,6 @@ body {
   .animate-credb-sweep,
   .animate-credb-orbit {
     animation: none !important;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .credb-panel {
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: none;
   }
 }
 
