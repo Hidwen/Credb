@@ -19,9 +19,31 @@ const sessionCookieOptions = {
   secure: usesSecureCookies,
   partitioned: usesSecureCookies,
 };
+const usedLoginTicketIds = new Set<string>();
 
 function googleAuthCallbackUrl() {
   return `${SERVER_ORIGIN}/api/auth/google/callback`;
+}
+
+function signLoginTicket(user: { id: string; email: string }) {
+  return jwt.sign(
+    {
+      sub: user.id,
+      email: user.email,
+      p: "login_exchange",
+      jti: crypto.randomUUID(),
+    },
+    env.JWT_SECRET,
+    { expiresIn: "60s" },
+  );
+}
+
+function setSessionCookie(res: import("express").Response, user: { id: string; email: string }) {
+  const sessionJwt = signSession({ sub: user.id, email: user.email });
+  res.cookie("creadb_session", sessionJwt, {
+    ...sessionCookieOptions,
+    maxAge: SESSION_MS,
+  });
 }
 
 authRouter.get("/google", (req, res) => {
@@ -73,13 +95,9 @@ authRouter.get("/google/callback", async (req, res) => {
       },
       update: { name: profile.name ?? null, picture: profile.picture ?? null },
     });
-    const jwt = signSession({ sub: user.id, email: user.email });
-    res.cookie("creadb_session", jwt, {
-      ...sessionCookieOptions,
-      maxAge: SESSION_MS,
-    });
     const next = user.cpinHash ? "/" : "/onboarding/cpin";
-    res.redirect(`${CLIENT_ORIGIN}${next}`);
+    const ticket = signLoginTicket(user);
+    res.redirect(`${CLIENT_ORIGIN}/auth/callback#ticket=${encodeURIComponent(ticket)}&next=${encodeURIComponent(next)}`);
     } catch (error) {
     console.error("GOOGLE CALLBACK ERROR:", error);
 
@@ -87,6 +105,40 @@ authRouter.get("/google/callback", async (req, res) => {
       message: "OAuth callback failed",
       error: error instanceof Error ? error.message : String(error),
     });
+  }
+});
+
+authRouter.post("/exchange", async (req, res) => {
+  const schema = z.object({ ticket: z.string().min(1) });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "invalid_ticket" });
+
+  try {
+    const payload = jwt.verify(parsed.data.ticket, env.JWT_SECRET) as {
+      sub?: string;
+      email?: string;
+      p?: string;
+      jti?: string;
+    };
+
+    if (payload.p !== "login_exchange" || !payload.sub || !payload.email || !payload.jti) {
+      return res.status(401).json({ error: "invalid_ticket" });
+    }
+    if (usedLoginTicketIds.has(payload.jti)) {
+      return res.status(401).json({ error: "ticket_already_used" });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+    if (!user || user.email !== payload.email) {
+      return res.status(401).json({ error: "invalid_ticket" });
+    }
+
+    usedLoginTicketIds.add(payload.jti);
+    setTimeout(() => usedLoginTicketIds.delete(payload.jti!), 2 * 60 * 1000).unref();
+    setSessionCookie(res, user);
+    return res.json({ ok: true, next: user.cpinHash ? "/" : "/onboarding/cpin" });
+  } catch {
+    return res.status(401).json({ error: "invalid_ticket" });
   }
 });
 

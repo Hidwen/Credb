@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { AppShell } from "./layout/AppShell";
 import { LoginPage } from "./pages/LoginPage";
+import { AuthCallbackPage } from "./pages/AuthCallbackPage";
 import { CpinOnboardingPage } from "./pages/CpinOnboardingPage";
 import { PublishPage } from "./pages/PublishPage";
 import { LinkPage } from "./pages/LinkPage";
@@ -34,6 +35,7 @@ export function App() {
     <AuthProvider>
       <SplashOverlay />
       <Routes>
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route element={<RequireAuth />}>

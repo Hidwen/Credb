@@ -25,13 +25,6 @@ class UploadManager {
   private subscribers: Set<Subscriber> = new Set();
   private isFetched = false;
 
-  constructor() {
-    // Fetch initial state of sessions from backend on load
-    if (typeof window !== "undefined") {
-      this.fetchSessions().catch(() => {});
-    }
-  }
-
   async fetchSessions() {
     try {
       const data = await api<{ sessions: any[] }>("/api/youtube/upload-sessions");
@@ -54,6 +47,9 @@ class UploadManager {
       this.isFetched = true;
       this.notify();
     } catch (err) {
+      if (err instanceof Error && (err as Error & { status?: number }).status === 401) {
+        return;
+      }
       console.error("Failed to fetch upload sessions", err);
     }
   }
@@ -280,4 +276,3 @@ class UploadManager {
 }
 
 export const uploadManager = new UploadManager();
-
