@@ -11,6 +11,7 @@ import {
   LogOut,
   UserRound,
   Bell,
+  BadgeCheck,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { ThivaDock } from "../components/ThivaDock";
@@ -113,6 +114,23 @@ export function AppShell() {
             Signed in as <span className="text-slate-200">{me?.email}</span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navi("/subscription")}
+              className="relative inline-flex items-center justify-center rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 md:hidden"
+              aria-label="Plan"
+            >
+              <span>Plan</span>
+              <span className="absolute -bottom-1 -right-1">
+                {me?.premium ? (
+                  <BadgeCheck className="h-4 w-4 rounded-full bg-[#10141d] text-emerald-400" />
+                ) : (
+                  <span className="inline-flex rounded-full bg-[#10141d] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-300">
+                    Free
+                  </span>
+                )}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => void openNotifications()}
