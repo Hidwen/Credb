@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { AppShell } from "./layout/AppShell";
@@ -13,12 +12,16 @@ import { ReportPage } from "./pages/ReportPage";
 import { SubscriptionPage } from "./pages/SubscriptionPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { SplashOverlay } from "./components/SplashOverlay";
-import { TermsPage } from "./pages/TermsPage";
+import { TermsPage } from "./pages/TermsPage";  
 
 function RequireAuth() {
   const { me, loading } = useAuth();
   const loc = useLocation();
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center text-slate-400 text-sm">Loading CreDB…</div>
+    );
+  }
   if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   if (!me.cpinSet && loc.pathname !== "/onboarding/cpin") {
     return <Navigate to="/onboarding/cpin" replace />;
@@ -26,19 +29,10 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-function AppRoutes() {
-  const [visible, setVisible] = useState(true);
-  const [durationMs] = useState(6000);
-
-  useEffect(() => {
-    setVisible(true);
-    const t = window.setTimeout(() => setVisible(false), 6500);
-    return () => window.clearTimeout(t);
-  }, []);
-
+export function App() {
   return (
-    <>
-      <SplashOverlay visible={visible} durationMs={durationMs} />
+    <AuthProvider>
+      <SplashOverlay />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
@@ -57,14 +51,6 @@ function AppRoutes() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </>
-  );
-}
-
-export function App() {
-  return (
-    <AuthProvider>
-      <AppRoutes />
     </AuthProvider>
   );
 }

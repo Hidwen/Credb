@@ -8,46 +8,27 @@ import { prisma } from "../db.js";
 export const billingRouter = Router();
 
 type PlanKey = "trial" | "weekly" | "monthly" | "yearly";
-type PlanConfig = { days: number; price: number; label: string };
-type PayPalOrderResponse = {
-  id: string;
-  status?: string;
-  links?: Array<{ href: string; rel: string; method?: string }>;
-  purchase_units?: Array<{
-    amount?: { currency_code?: string; value?: string };
-    custom_id?: string | null;
-  }>;
+
+const PLAN_DAYS: Record<PlanKey, number> = { trial: 2, weekly: 7, monthly: 30, yearly: 365 };
+const PLAN_PRICES: Record<PlanKey, number> = {
+  trial: env.PRICE_TRIAL_USD,
+  weekly: env.PRICE_WEEKLY_USD,
+  monthly: env.PRICE_MONTHLY_USD,
+  yearly: env.PRICE_YEARLY_USD,
 };
 
-const PLAN_CONFIG: Record<PlanKey, PlanConfig> = {
-  trial: { days: 2, price: env.PRICE_TRIAL_USD, label: "Trial" },
-  weekly: { days: 7, price: env.PRICE_WEEKLY_USD, label: "Weekly" },
-  monthly: { days: 30, price: env.PRICE_MONTHLY_USD, label: "Monthly" },
-  yearly: { days: 365, price: env.PRICE_YEARLY_USD, label: "Yearly" },
-};
-
-const BILLING_PREFIX = "paypal";
-
-function paypalConfigured() {
-  return Boolean(env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET);
+function paymentoConfigured() {
+  return Boolean(env.PAYMENTO_API_KEY && env.PAYMENTO_SECRET_KEY);
 }
 
-function paypalBaseUrl() {
-  return process.env.NODE_ENV === "production" ? env.PAYPAL_BASE_URL : env.PAYPAL_SANDBOX_BASE_URL;
-}
-
-function defaultReturnUrl() {
-  return env.PAYPAL_RETURN_URL ?? `${env.CLIENT_ORIGIN.replace(/\/$/, "")}/subscription?paypal=return`;
-}
-
-function defaultCancelUrl() {
-  return env.PAYPAL_CANCEL_URL ?? `${env.CLIENT_ORIGIN.replace(/\/$/, "")}/subscription?canceled=1`;
+function getIpnUrl() {
+  return `${env.CLIENT_ORIGIN.replace(/\/$/, "")}/api/billing/paymento/ipn`;
 }
 
 function extendSubscription(current: Date | null, plan: PlanKey) {
   const now = Date.now();
   const base = current?.getTime() && current.getTime() > now ? current.getTime() : now;
-  return new Date(base + PLAN_CONFIG[plan].days * 86400000);
+  return new Date(base + PLAN_DAYS[plan] * 86400000);
 }
 
 function normalizeText(v: unknown): string {
@@ -56,206 +37,103 @@ function normalizeText(v: unknown): string {
   return String(v);
 }
 
-function parsePlan(raw: unknown): PlanKey | null {
-  if (typeof raw !== "string") return null;
-  return Object.hasOwn(PLAN_CONFIG, raw) ? (raw as PlanKey) : null;
+function hmacUpper(payload: string | Buffer) {
+  return crypto.createHmac("sha256", env.PAYMENTO_SECRET_KEY ?? "").update(payload).digest("hex").toUpperCase();
 }
 
-function buildPendingTx(orderId: string, plan: PlanKey, amount: number) {
-  return `${BILLING_PREFIX}:pending:${orderId}:${plan}:${amount.toFixed(2)}`;
+function verifyPaymentoCallback(raw: string | Buffer, signature: string | undefined) {
+  if (!env.PAYMENTO_SECRET_KEY) return false;
+  if (!signature) return false;
+  return hmacUpper(raw) === signature.toUpperCase();
 }
 
-function parsePendingTx(value: string | null | undefined) {
-  if (!value?.startsWith(`${BILLING_PREFIX}:pending:`)) return null;
-  const [, , orderId, plan, amount] = value.split(":");
-  if (!orderId || !plan || !amount) return null;
-  if (!Object.hasOwn(PLAN_CONFIG, plan)) return null;
-  return { orderId, plan: plan as PlanKey, amount };
-}
-
-async function getPayPalAccessToken() {
-  const res = await fetch(`${paypalBaseUrl()}/v1/oauth2/token`, {
+async function createPaymentoRequest(args: { userId: string; email: string; plan: PlanKey }) {
+  const res = await fetch(env.PAYMENTO_REQUEST_URL, {
     method: "POST",
     headers: {
-      Authorization: `Basic ${Buffer.from(`${env.PAYPAL_CLIENT_ID}:${env.PAYPAL_CLIENT_SECRET}`).toString("base64")}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: "grant_type=client_credentials",
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`paypal_token_failed_${res.status}:${text.slice(0, 200)}`);
-  }
-  const data = (await res.json()) as { access_token?: string };
-  if (!data.access_token) throw new Error("paypal_missing_access_token");
-  return data.access_token;
-}
-
-async function paypalFetch(path: string, init: RequestInit = {}) {
-  const token = await getPayPalAccessToken();
-  return fetch(`${paypalBaseUrl()}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
+      "Api-key": env.PAYMENTO_API_KEY!,
+      Accept: "text/plain",
       "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-  });
-}
-
-async function createPayPalOrder(args: { userId: string; email: string; plan: PlanKey }) {
-  const plan = PLAN_CONFIG[args.plan];
-  const res = await paypalFetch("/v2/checkout/orders", {
-    method: "POST",
-    headers: {
-      "PayPal-Request-Id": crypto.randomUUID(),
     },
     body: JSON.stringify({
-      intent: "CAPTURE",
-      purchase_units: [
-        {
-          reference_id: args.plan,
-          description: `${plan.label} subscription for CreDB`,
-          custom_id: `${args.userId}:${args.plan}`,
-          amount: {
-            currency_code: "USD",
-            value: plan.price.toFixed(2),
-          },
-        },
+      fiatAmount: PLAN_PRICES[args.plan].toFixed(2),
+      fiatCurrency: "USD",
+      ReturnUrl: `${env.CLIENT_ORIGIN.replace(/\/$/, "")}/subscription?success=1`,
+      orderId: `${args.userId}:${args.plan}:${Date.now()}`,
+      Speed: 1,
+      additionalData: [
+        { key: "userId", value: args.userId },
+        { key: "plan", value: args.plan },
       ],
-      application_context: {
-        brand_name: "CreDB",
-        landing_page: "LOGIN",
-        user_action: "PAY_NOW",
-        return_url: defaultReturnUrl(),
-        cancel_url: defaultCancelUrl(),
-      },
+      EmailAddress: args.email,
     }),
   });
+
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    throw new Error(`paypal_create_order_failed_${res.status}:${text.slice(0, 300)}`);
+    throw new Error(`paymento_request_failed_${res.status}:${text.slice(0, 300)}`);
   }
-  return (await res.json()) as PayPalOrderResponse;
+
+  const text = await res.text();
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = { token: text.trim() };
+  }
+
+  const token =
+    parsed?.token ||
+    parsed?.body?.token ||
+    parsed?.body ||
+    parsed?.data?.token ||
+    parsed?.paymentLink?.token ||
+    (typeof parsed === "string" ? parsed : null);
+  if (!token) throw new Error("paymento_missing_token");
+  return { token: String(token) };
 }
 
-async function getPayPalOrder(orderId: string) {
-  const res = await paypalFetch(`/v2/checkout/orders/${encodeURIComponent(orderId)}`, { method: "GET" });
-  if (!res.ok) return null;
-  return (await res.json()) as PayPalOrderResponse;
-}
-
-async function capturePayPalOrder(orderId: string) {
-  const res = await paypalFetch(`/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
+async function verifyPaymentoOrder(orderId: string, token?: string) {
+  if (!env.PAYMENTO_API_KEY) return false;
+  const res = await fetch(env.PAYMENTO_VERIFY_URL, {
     method: "POST",
-    headers: { "PayPal-Request-Id": crypto.randomUUID() },
-    body: JSON.stringify({}),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`paypal_capture_failed_${res.status}:${text.slice(0, 300)}`);
-  }
-  return await res.json();
-}
-
-function isCompletedStatus(status: string | undefined) {
-  const s = String(status ?? "").toLowerCase();
-  return ["completed", "approved", "captured", "succeeded", "success"].includes(s);
-}
-
-async function verifyWebhookSignature(req: Request, body: unknown) {
-  if (!env.PAYPAL_WEBHOOK_ID) return false;
-  const headers = req.headers;
-  const payload = {
-    auth_algo: String(headers["paypal-auth-algo"] ?? ""),
-    cert_url: String(headers["paypal-cert-url"] ?? ""),
-    transmission_id: String(headers["paypal-transmission-id"] ?? ""),
-    transmission_sig: String(headers["paypal-transmission-sig"] ?? ""),
-    transmission_time: String(headers["paypal-transmission-time"] ?? ""),
-    webhook_id: env.PAYPAL_WEBHOOK_ID,
-    webhook_event: body,
-  };
-  if (!payload.auth_algo || !payload.cert_url || !payload.transmission_id || !payload.transmission_sig || !payload.transmission_time) {
-    return false;
-  }
-  const res = await paypalFetch("/v1/notifications/verify-webhook-signature", {
-    method: "POST",
-    body: JSON.stringify(payload),
+    headers: {
+      "Api-key": env.PAYMENTO_API_KEY,
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ orderId, token }),
   });
   if (!res.ok) return false;
-  const data = (await res.json()) as { verification_status?: string };
-  return String(data.verification_status ?? "").toUpperCase() === "SUCCESS";
-}
-
-async function finalizePaidOrder(orderId: string) {
-  const order = await getPayPalOrder(orderId);
-  if (!order) return { ok: false as const, reason: "order_not_found" };
-  if (!isCompletedStatus(order.status)) {
-    const captured = await capturePayPalOrder(orderId).catch(() => null);
-    if (!captured) return { ok: false as const, reason: "capture_failed" };
-  }
-
-  const latest = await getPayPalOrder(orderId);
-  const purchase = latest?.purchase_units?.[0];
-  const custom = purchase?.custom_id ?? null;
-  const [userId, planRaw] = String(custom ?? "").split(":");
-  const plan = parsePlan(planRaw);
-  if (!userId || !plan) return { ok: false as const, reason: "invalid_custom_id" };
-
-  const expected = PLAN_CONFIG[plan].price.toFixed(2);
-  if (purchase?.amount?.currency_code !== "USD" || purchase?.amount?.value !== expected) {
-    return { ok: false as const, reason: "amount_mismatch" };
-  }
-
-  const existing = await prisma.user.findUnique({ where: { id: userId } });
-  if (!existing) return { ok: false as const, reason: "user_not_found" };
-
-  const pending = parsePendingTx(existing.subscriptionTxId);
-  if (!pending || pending.orderId !== orderId || pending.plan !== plan || pending.amount !== expected) {
-    return { ok: false as const, reason: "pending_order_mismatch" };
-  }
-
-  const ends = extendSubscription(existing.subscriptionEndsAt ?? null, plan);
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      subscriptionEndsAt: ends,
-      subscriptionPlan: plan,
-      trialPurchasedAt: plan === "trial" ? new Date() : existing.trialPurchasedAt,
-      subscriptionTxId: `${BILLING_PREFIX}:captured:${orderId}:${plan}:${expected}`,
-      nowPaymentsPaymentId: orderId,
-    },
-  });
-
-  return { ok: true as const, userId, plan, endsAt: ends.toISOString() };
+  const data = (await res.json()) as { status?: string; payment?: { status?: string } };
+  const status = String(data.status ?? data.payment?.status ?? "").toLowerCase();
+  return ["paid", "approve", "confirmed", "success"].includes(status);
 }
 
 billingRouter.post("/checkout", requireAuth, async (req: AuthedRequest, res) => {
-  if (!paypalConfigured()) return res.status(503).json({ error: "paypal_not_configured" });
+  if (!paymentoConfigured()) return res.status(503).json({ error: "paymento_not_configured" });
 
-  const plan = parsePlan(req.body?.plan);
-  if (!plan) return res.status(400).json({ error: "invalid_plan" });
+  const plan = (req.body?.plan ?? "monthly") as PlanKey;
+  if (!Object.hasOwn(PLAN_PRICES, plan)) return res.status(400).json({ error: "invalid_plan" });
 
-  if (plan === "trial" && req.user?.trialPurchasedAt) {
-    return res.status(400).json({ error: "trial_already_used" });
+  if (plan === "trial") {
+    const user = req.user!;
+    if (user.trialPurchasedAt) return res.status(400).json({ error: "trial_already_used" });
   }
 
-  const order = await createPayPalOrder({ userId: req.user!.id, email: req.user!.email, plan });
-  const orderId = order.id;
-  const approvalUrl = order.links?.find((link) => link.rel === "approve" || link.rel === "payer-action")?.href ?? null;
-  if (!approvalUrl) return res.status(502).json({ error: "paypal_missing_approval_url" });
+  const payment = await createPaymentoRequest({ userId: req.user!.id, email: req.user!.email, plan });
 
   await prisma.user.update({
     where: { id: req.userId! },
     data: {
       subscriptionPlan: plan,
-      subscriptionTxId: buildPendingTx(orderId, plan, PLAN_CONFIG[plan].price),
+      nowPaymentsPaymentId: payment.token,
     },
   });
 
   return res.json({
-    orderId,
-    approvalUrl,
+    paymentToken: payment.token,
+    paymentUrl: `https://app.paymento.io/gateway?token=${encodeURIComponent(payment.token)}`,
   });
 });
 
@@ -266,50 +144,54 @@ billingRouter.get("/status", requireAuth, async (req: AuthedRequest, res) => {
     subscriptionEndsAt: u.subscriptionEndsAt,
     subscriptionPlan: u.subscriptionPlan,
     trialUsedAt: u.trialPurchasedAt,
-    prices: Object.fromEntries(Object.entries(PLAN_CONFIG).map(([k, v]) => [k, v.price])),
-    configured: paypalConfigured(),
+    prices: PLAN_PRICES,
+    configured: paymentoConfigured(),
   });
 });
 
-billingRouter.post("/paypal/finalize", requireAuth, async (req: AuthedRequest, res) => {
-  if (!paypalConfigured()) return res.status(503).json({ error: "paypal_not_configured" });
-  const orderId = normalizeText(req.body?.orderId || req.body?.token || req.body?.paypalOrderId);
-  if (!orderId) return res.status(400).json({ error: "order_id_required" });
-
-  const pending = parsePendingTx(req.user!.subscriptionTxId);
-  if (!pending || pending.orderId !== orderId) {
-    return res.status(400).json({ error: "order_not_pending" });
+billingRouter.post("/paymento/ipn", async (req: Request, res: Response) => {
+  const raw = typeof req.body === "string" || Buffer.isBuffer(req.body) ? req.body : JSON.stringify(req.body ?? {});
+  const sig = String(req.headers["x-hmac-sha256-signature"] ?? req.headers["x-paymento-signature"] ?? "");
+  if (!verifyPaymentoCallback(raw, sig)) {
+    return res.status(401).send("invalid signature");
   }
 
-  const result = await finalizePaidOrder(orderId);
-  if (!result.ok) return res.status(409).json({ error: result.reason });
-  return res.json(result);
-});
-
-billingRouter.post("/paypal/webhook", async (req: Request, res: Response) => {
-  const body = req.body;
-  const valid = await verifyWebhookSignature(req, body).catch(() => false);
-  if (!valid) return res.status(401).send("invalid signature");
-
-  const eventType = String((body as any)?.event_type ?? "").toUpperCase();
-  const resource = (body as any)?.resource ?? {};
-  const orderId = String(resource?.supplementary_data?.related_ids?.order_id ?? resource?.custom_id?.split(":")?.[0] ?? "");
+  const body = (typeof req.body === "object" ? req.body : JSON.parse(String(req.body))) as any;
+  const status = String(body?.paymentLink?.status ?? body?.status ?? body?.payment_status ?? "").toLowerCase();
+  const orderId = String(body?.customer?.metadata?.order_id ?? body?.orderId ?? body?.order_id ?? "");
+  const token = String(body?.customer?.metadata?.payment_id ?? body?.paymentLink?.id ?? "");
 
   if (!orderId) return res.json({ ok: true });
-  if (!["PAYMENT.CAPTURE.COMPLETED", "CHECKOUT.ORDER.APPROVED"].includes(eventType)) {
+  if (!["paid", "approve", "confirmed", "success"].includes(status)) {
     return res.json({ ok: true });
   }
 
-  await finalizePaidOrder(orderId).catch(() => null);
+  const verified = await verifyPaymentoOrder(orderId, token);
+  if (!verified) return res.status(202).json({ ok: true, verified: false });
+
+  const [userId, plan] = orderId.split(":");
+  if (!userId || !Object.hasOwn(PLAN_DAYS, plan)) return res.json({ ok: true });
+
+  const existing = await prisma.user.findUnique({ where: { id: userId } });
+  if (!existing) return res.json({ ok: true });
+
+  const ends = extendSubscription(existing.subscriptionEndsAt ?? null, plan as PlanKey);
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      subscriptionEndsAt: ends,
+      subscriptionPlan: plan,
+      trialPurchasedAt: plan === "trial" ? new Date() : existing.trialPurchasedAt,
+      nowPaymentsPaymentId: token || existing.nowPaymentsPaymentId,
+    },
+  });
   return res.json({ ok: true });
 });
 
-billingRouter.post("/paypal/verify", requireAuth, async (req: AuthedRequest, res) => {
-  const orderId = normalizeText(req.body?.orderId || req.body?.order_id || req.body?.paypalOrderId);
+billingRouter.post("/paymento/verify", requireAuth, async (req: AuthedRequest, res) => {
+  const orderId = normalizeText(req.body?.orderId || req.body?.order_id);
+  const token = normalizeText(req.body?.token || req.body?.paymentToken || req.body?.payment_token);
   if (!orderId) return res.status(400).json({ error: "order_id_required" });
-  const order = await getPayPalOrder(orderId);
-  return res.json({
-    ok: Boolean(order && isCompletedStatus(order.status)),
-    status: order?.status ?? null,
-  });
+  const ok = await verifyPaymentoOrder(orderId, token || undefined);
+  return res.json({ ok });
 });

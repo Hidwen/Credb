@@ -4,7 +4,7 @@ export function PrivacyPage() {
       <h1 className="text-2xl font-semibold text-white">Privacy &amp; GDPR</h1>
       <p className="mt-4">
         CreDB processes only the data required to operate your creator dashboard: Google profile for login, optional
-        YouTube tokens for channel actions you authorize, subscription state from PayPal billing, and your C-PIN hash (never
+        YouTube tokens for channel actions you authorize, subscription state from Stripe, and your C-PIN hash (never
         stored in plain text).
       </p>
       <p className="mt-4">

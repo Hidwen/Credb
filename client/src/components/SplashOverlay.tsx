@@ -1,116 +1,74 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 
-const INTRO_VIDEO = "https://samplelib.com/lib/preview/mp4/sample-5s.mp4";
-
-type SplashOverlayProps = {
-  visible: boolean;
-  durationMs: number;
-  onDone?: () => void;
-};
-
-export function SplashOverlay({ visible, durationMs, onDone }: SplashOverlayProps) {
-  const [progress, setProgress] = useState(0);
-  const [phase, setPhase] = useState<"loading" | "pop">("loading");
-
-  const circleStyle = useMemo(
-    () => ({
-      background: `conic-gradient(from 270deg, rgba(96, 165, 250, 1) 0 ${progress}%, rgba(255,255,255,0.08) ${progress}% 100%)`,
-    }),
-    [progress],
-  );
+export function SplashOverlay() {
+  const [visible, setVisible] = useState(true);
+  const [fadeOut, setFadeOut] = useState(false);
 
   useEffect(() => {
-    if (!visible) {
-      setProgress(0);
-      setPhase("loading");
-      return;
-    }
-
-    setPhase("loading");
-    const started = Date.now();
-    const tick = window.setInterval(() => {
-      const elapsed = Date.now() - started;
-      const pct = Math.min(100, (elapsed / durationMs) * 100);
-      setProgress(pct);
-      if (pct >= 96) setPhase("pop");
-    }, 16);
-
-    return () => window.clearInterval(tick);
-  }, [durationMs, visible]);
+    const timer = setTimeout(() => {
+      setFadeOut(true);
+      setTimeout(() => setVisible(false), 800);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, []);
 
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-hidden bg-black">
-      <video
-        className="absolute inset-0 h-full w-full object-cover opacity-30"
-        autoPlay
-        muted
-        playsInline
-        loop
-        preload="auto"
-        aria-hidden="true"
-      >
-        <source src={INTRO_VIDEO} type="video/mp4" />
-      </video>
+    <div
+      className={
+        "fixed inset-0 z-[60] flex flex-col items-center justify-center bg-[var(--color-canvas)] transition-opacity duration-800 " +
+        (fadeOut ? "opacity-0" : "opacity-100")
+      }
+    >
+      {/* Animated background orbs */}
+      <div className="absolute inset-0 overflow-hidden">
+        <div className="absolute -top-40 -left-40 h-[500px] w-[500px] animate-pulse rounded-full bg-cyan-500/5 blur-3xl" />
+        <div className="absolute -bottom-40 -right-40 h-[400px] w-[400px] animate-pulse rounded-full bg-violet-500/5 blur-3xl" />
+        <div className="absolute top-1/2 left-1/2 h-[300px] w-[300px] -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-cyan-400/5 blur-3xl" />
+      </div>
 
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.05),transparent_28%),linear-gradient(180deg,rgba(3,5,8,0.78),rgba(3,5,8,0.92))]" />
-
-      <div className="relative z-10 flex h-full items-center justify-center px-6">
-        <div className="flex flex-col items-center text-center">
-          <div
-            className={[
-              "relative flex h-28 w-28 items-center justify-center transition-transform duration-1000 ease-[cubic-bezier(.2,.9,.18,1)]",
-              phase === "pop" ? "scale-125" : "scale-100",
-            ].join(" ")}
-          >
-            <div className="absolute inset-0 rounded-full blur-xl bg-sky-400/15" />
-            <div className="absolute inset-0 rounded-full border border-white/10 bg-black/20" />
-            <div className="absolute inset-2 rounded-full border border-white/10 bg-black/35 shadow-[0_0_40px_rgba(96,165,250,0.12)]" />
-            <div className="absolute inset-4 rounded-full border border-white/8" />
-            <div className="absolute inset-0 rounded-full opacity-95" style={circleStyle} />
-            <div className="absolute inset-[10px] rounded-full bg-black/92" />
-
-            <div className="absolute inset-0 rounded-full border border-white/10" style={{ transform: "rotate(44deg)" }} />
-            <div className="absolute left-1/2 top-1/2 h-[2px] w-[72px] -translate-x-1/2 -translate-y-1/2 bg-white/80 shadow-[0_0_18px_rgba(255,255,255,0.8)]" />
-
-            <div className="relative z-10 flex h-20 w-20 items-center justify-center rounded-full bg-black/90 shadow-[0_0_28px_rgba(96,165,250,0.18)]">
-              <img
-                src="/credblogo.png"
-                alt="CreDB"
-                className={[
-                  "h-12 w-12 object-contain transition-all duration-1000 ease-[cubic-bezier(.2,.9,.18,1)]",
-                  phase === "pop" ? "scale-150 drop-shadow-[0_0_18px_rgba(255,255,255,0.45)]" : "scale-100",
-                ].join(" ")}
-              />
-            </div>
-          </div>
-
-          <div className="mt-7 text-center">
-            <h1 className="text-4xl font-semibold tracking-[0.2em] text-white drop-shadow-[0_0_12px_rgba(255,255,255,0.18)] sm:text-5xl">
+      {/* CreDB Logo text with entrance animation */}
+      <div className="relative z-10 flex flex-col items-center gap-4">
+        <div
+          className="animate-fade-in-down opacity-0"
+          style={{ animationDelay: "0.3s", animationFillMode: "forwards" }}
+        >
+          <h1 className="text-6xl font-bold tracking-tight text-white md:text-7xl">
+            <span className="bg-gradient-to-r from-cyan-300 via-violet-300 to-cyan-200 bg-clip-text text-transparent">
               CreDB
-            </h1>
-            <div className="mt-2 text-[11px] uppercase tracking-[0.55em] text-slate-400">
-              Creator Dashboard
-            </div>
+            </span>
+          </h1>
+        </div>
+        <div
+          className="animate-fade-in opacity-0"
+          style={{ animationDelay: "1.2s", animationFillMode: "forwards" }}
+        >
+          <p className="text-sm font-medium tracking-widest text-slate-500 uppercase">
+            Creator Dashboard
+          </p>
+        </div>
+        <div
+          className="mt-4 animate-fade-in opacity-0"
+          style={{ animationDelay: "2.0s", animationFillMode: "forwards" }}
+        >
+          <div className="flex items-center gap-2 text-xs text-slate-600">
+            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-400" style={{ animationDelay: "0s" }} />
+            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-violet-400" style={{ animationDelay: "0.15s" }} />
+            <div className="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan-400" style={{ animationDelay: "0.3s" }} />
+          </div>
+        </div>
+        <div
+          className="absolute -bottom-16 animate-fade-in opacity-0"
+          style={{ animationDelay: "3s", animationFillMode: "forwards" }}
+        >
+          <div className="flex items-center gap-2 text-[10px] text-slate-600">
+            <Sparkles className="h-3 w-3 text-cyan-400/50" />
+            <span>Preparing your dashboard...</span>
           </div>
         </div>
       </div>
-
-      <div
-        className={[
-          "absolute inset-0 bg-black transition-opacity duration-1000",
-          phase === "pop" ? "opacity-35" : "opacity-0",
-        ].join(" ")}
-      />
-
-      <style>{`
-        @keyframes credb-intro-pop {
-          0% { transform: scale(1); }
-          42% { transform: scale(1.18); }
-          100% { transform: scale(1.10); }
-        }
-      `}</style>
     </div>
   );
 }

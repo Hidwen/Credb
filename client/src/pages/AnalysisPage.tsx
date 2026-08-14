@@ -106,7 +106,7 @@ export function AnalysisPage() {
   // 2. Fetch video specific deep analytics when selectedVideo changes
   useEffect(() => {
     if (!selectedVideo) return;
-
+    
     setLoadingAnalytics(true);
     api<VideoAnalytics>(`/api/analytics/video/${encodeURIComponent(selectedVideo.id)}`)
       .then((res) => {
