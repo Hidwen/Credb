@@ -8,7 +8,7 @@ import { URL } from "url";
 
 
 
-import { env } from "../config.js";
+import { CLIENT_ORIGIN, env, SERVER_ORIGIN } from "../config.js";
 import { prisma } from "../db.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 
@@ -17,6 +17,10 @@ import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
 
 
 export const youtubeRouter = Router();
+
+function youtubeCallbackUrl() {
+  return `${SERVER_ORIGIN}/api/youtube/oauth/callback`;
+}
 
 /**
  * -------------------------
@@ -270,7 +274,7 @@ youtubeRouter.get("/authorize", requireAuth, (req: AuthedRequest, res) => {
   const state = signYoutubeState(req.userId!);
   const params = new URLSearchParams({
     client_id: env.YOUTUBE_CLIENT_ID,
-    redirect_uri: `https://server-production-9bd3.up.railway.app/api/youtube/oauth/callback`,
+    redirect_uri: youtubeCallbackUrl(),
     response_type: "code",
     access_type: "offline",
     prompt: "consent",
@@ -293,14 +297,14 @@ youtubeRouter.get("/oauth/callback", async (req, res) => {
   const userId = readYoutubeState(state);
 
   if (!code || !userId || !env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET) {
-    return res.redirect(`${env.CLIENT_ORIGIN}/link?youtube=error`);
+    return res.redirect(`${CLIENT_ORIGIN}/link?youtube=error`);
   }
 
   try {
     const oauth2Client = new google.auth.OAuth2(
       env.YOUTUBE_CLIENT_ID,
       env.YOUTUBE_CLIENT_SECRET,
-      `https://server-production-9bd3.up.railway.app/api/youtube/oauth/callback`,
+      youtubeCallbackUrl(),
     );
 
     const { tokens } = await oauth2Client.getToken(code);
@@ -322,13 +326,13 @@ youtubeRouter.get("/oauth/callback", async (req, res) => {
       },
     });
 
-    return res.redirect(`${env.CLIENT_ORIGIN}/link?youtube=linked`);
+    return res.redirect(`${CLIENT_ORIGIN}/link?youtube=linked`);
   } catch (err: any) {
   console.error("[youtube callback] FULL ERROR");
   console.error(err);
   console.error(err?.response?.data);
 
-  return res.redirect(`${env.CLIENT_ORIGIN}/link?youtube=error`);
+  return res.redirect(`${CLIENT_ORIGIN}/link?youtube=error`);
   }
 });
 

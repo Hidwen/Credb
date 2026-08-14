@@ -7,6 +7,8 @@ All backend secrets live in **`server/.env`**. Copy from `server/.env.example` a
 | `DATABASE_URL` | SQLite file for users, C-PIN hash, YouTube tokens, premium expiry. Default: `file:./dev.db` (database file is created next to `server/prisma/schema.prisma` when you run `npm run db:push`). |
 | `PORT` | API port (default `3001`). |
 | `CLIENT_ORIGIN` | URL of the Vite app (default `http://localhost:5173`). Used for OAuth redirects and payment return URLs. |
+| `SERVER_ORIGIN` | Public URL of the API server, e.g. `https://server-production-9bd3.up.railway.app`. Used to build Google OAuth callback URLs. |
+| `VITE_API_ORIGIN` | Frontend build-time API origin, e.g. `https://server-production-9bd3.up.railway.app`. Set this in Vercel for production builds. |
 | `JWT_SECRET` | Signs login sessions (30 days) and short-lived tokens (YouTube OAuth `state`, publish after C-PIN). Use a long random string in production. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | **CreDB account** login only (Google OAuth). In [Google Cloud Console](https://console.cloud.google.com/) create OAuth 2.0 Client (Web). Authorized redirect URI: `http://localhost:3001/api/auth/google/callback` (adjust host/port if you deploy). |
 | `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` | **YouTube channel** linking (can be the same GCP project; often a second OAuth client). Redirect URI: `http://localhost:3001/api/youtube/oauth/callback`. Enable **YouTube Data API v3** and **YouTube Analytics API**. On the OAuth consent screen add scopes: `yt-analytics.readonly`, `yt-analytics-monetary.readonly` (plus YouTube scopes). **Re-link** the channel after adding scopes. |

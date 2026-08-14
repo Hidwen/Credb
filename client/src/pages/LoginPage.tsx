@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
 import { useAuth } from "../lib/auth";
+import { API_ORIGIN } from "../lib/api";
 
 export function LoginPage() {
   const { me, loading } = useAuth();
@@ -24,7 +25,7 @@ export function LoginPage() {
           type="button"
           className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-semibold text-slate-900 hover:bg-slate-100"
           onClick={() => {
-            window.location.href = "https://server-production-9bd3.up.railway.app/api/auth/google";
+            window.location.href = `${API_ORIGIN}/api/auth/google`;
           }}
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden>

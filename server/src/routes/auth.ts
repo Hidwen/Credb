@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { signSession } from "../auth/jwt.js";
-import { env, SESSION_MS } from "../config.js";
+import { CLIENT_ORIGIN, env, SERVER_ORIGIN, SESSION_MS } from "../config.js";
 import { hashCpin, verifyCpin, generateRandomCpin } from "../auth/cpin.js";
 import { sendMail } from "../mail.js";
 import type { AuthedRequest } from "../middleware/auth.js";
@@ -11,6 +11,18 @@ import { requireAuth, isPremium } from "../middleware/auth.js";
 import { z } from "zod";
 
 export const authRouter = Router();
+
+const usesSecureCookies = SERVER_ORIGIN.startsWith("https://");
+const sessionCookieOptions = {
+  httpOnly: true,
+  sameSite: usesSecureCookies ? ("none" as const) : ("lax" as const),
+  secure: usesSecureCookies,
+  partitioned: usesSecureCookies,
+};
+
+function googleAuthCallbackUrl() {
+  return `${SERVER_ORIGIN}/api/auth/google/callback`;
+}
 
 authRouter.get("/google", (req, res) => {
   if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
@@ -21,7 +33,7 @@ authRouter.get("/google", (req, res) => {
   }
   const params = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID,
-    redirect_uri: `https://server-production-9bd3.up.railway.app/api/auth/google/callback`,
+    redirect_uri: googleAuthCallbackUrl(),
     response_type: "code",
     scope: ["openid", "email", "profile"].join(" "),
     access_type: "offline",
@@ -32,7 +44,7 @@ authRouter.get("/google", (req, res) => {
 
 authRouter.get("/google/callback", async (req, res) => {
   const code = typeof req.query.code === "string" ? req.query.code : null;
-  if (!code) return res.redirect(`${env.CLIENT_ORIGIN}/login?error=oauth`);
+  if (!code) return res.redirect(`${CLIENT_ORIGIN}/login?error=oauth`);
   try {
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
@@ -41,7 +53,7 @@ authRouter.get("/google/callback", async (req, res) => {
         code,
         client_id: env.GOOGLE_CLIENT_ID!,
         client_secret: env.GOOGLE_CLIENT_SECRET!,
-        redirect_uri: `https://server-production-9bd3.up.railway.app/api/auth/google/callback`,
+        redirect_uri: googleAuthCallbackUrl(),
         grant_type: "authorization_code",
       }),
     });
@@ -63,13 +75,11 @@ authRouter.get("/google/callback", async (req, res) => {
     });
     const jwt = signSession({ sub: user.id, email: user.email });
     res.cookie("creadb_session", jwt, {
-      httpOnly: true,
-      sameSite: "none",
-      secure: true,
+      ...sessionCookieOptions,
       maxAge: SESSION_MS,
     });
     const next = user.cpinHash ? "/" : "/onboarding/cpin";
-    res.redirect(`${env.CLIENT_ORIGIN}${next}`);
+    res.redirect(`${CLIENT_ORIGIN}${next}`);
     } catch (error) {
     console.error("GOOGLE CALLBACK ERROR:", error);
 
@@ -82,9 +92,7 @@ authRouter.get("/google/callback", async (req, res) => {
 
 authRouter.post("/logout", (req, res) => {
   res.clearCookie("creadb_session", {
-    httpOnly: true,
-    sameSite: "none",
-    secure: true,
+    ...sessionCookieOptions,
   });
   res.json({ ok: true });
 });

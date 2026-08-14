@@ -1,6 +1,7 @@
-const base = import.meta.env.PROD 
-  ? "https://server-production-9bd3.up.railway.app" 
-  : "";
+export const API_ORIGIN = (
+  import.meta.env.VITE_API_ORIGIN ||
+  (import.meta.env.PROD ? "https://server-production-9bd3.up.railway.app" : "")
+).replace(/\/$/, "");
 
 async function parse(res: Response) {
   const text = await res.text();
@@ -19,7 +20,7 @@ export async function api<T = unknown>(
   if (init?.json !== undefined) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(`${base}${path}`, {
+  const res = await fetch(`${API_ORIGIN}${path}`, {
     ...init,
     headers,
     credentials: "include",
