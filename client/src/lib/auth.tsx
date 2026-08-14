@@ -14,6 +14,10 @@ export type Me = {
   subscriptionEndsAt: string | null;
 };
 
+type SessionResponse =
+  | ({ authenticated: true } & Me)
+  | { authenticated: false };
+
 type AuthCtx = {
   me: Me | null;
   loading: boolean;
@@ -29,8 +33,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const m = await api<Me>("/api/auth/me");
-      setMe(m);
+      const session = await api<SessionResponse>("/api/auth/session");
+      setMe(session.authenticated ? session : null);
     } catch {
       setMe(null);
     } finally {

@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { signSession } from "../auth/jwt.js";
+import { verifySession } from "../auth/jwt.js";
 import { CLIENT_ORIGIN, env, SERVER_ORIGIN, SESSION_MS } from "../config.js";
 import { hashCpin, verifyCpin, generateRandomCpin } from "../auth/cpin.js";
 import { sendMail } from "../mail.js";
@@ -149,9 +150,8 @@ authRouter.post("/logout", (req, res) => {
   res.json({ ok: true });
 });
 
-authRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
-  const u = req.user!;
-  res.json({
+function userSessionResponse(u: NonNullable<AuthedRequest["user"]>) {
+  return {
     id: u.id,
     email: u.email,
     name: u.name,
@@ -162,6 +162,27 @@ authRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
     youtubeChannelThumb: u.youtubeChannelThumb,
     premium: isPremium(u),
     subscriptionEndsAt: u.subscriptionEndsAt,
+  };
+}
+
+authRouter.get("/session", async (req, res) => {
+  const token = typeof req.cookies?.creadb_session === "string" ? req.cookies.creadb_session : null;
+  if (!token) return res.json({ authenticated: false });
+
+  try {
+    const payload = verifySession(token);
+    const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+    if (!user) return res.json({ authenticated: false });
+    return res.json({ authenticated: true, ...userSessionResponse(user) });
+  } catch {
+    return res.json({ authenticated: false });
+  }
+});
+
+authRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
+  const u = req.user!;
+  res.json({
+    ...userSessionResponse(u),
   });
 });
 

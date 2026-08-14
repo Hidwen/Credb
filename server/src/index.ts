@@ -40,6 +40,7 @@ const authLimiter = rateLimit({
   limit: 30, // Limit each IP to 30 authentication requests per 5 minutes
   standardHeaders: "draft-7",
   legacyHeaders: false,
+  skip: (req) => req.method === "GET" && (req.path === "/session" || req.path === "/me"),
   message: { error: "auth_rate_limit", message: "Too many auth requests. Please try again in a few minutes." },
 });
 
