@@ -1,4 +1,6 @@
-﻿📋 CreDB — Creator Dashboard: Complete Project Summary
+NOTE: USE THIS TO UNDERSTAND THE SYSTEM ARCHITECTURE
+ 
+ 📋 CreDB — Creator Dashboard: Complete Project Summary
 1. Project Overview
 CreDB (Creator Dashboard) is a full-stack desktop/web application designed to help solo content creators manage their YouTube content publishing, analytics, and growth through an integrated AI assistant called Thiva.
 
