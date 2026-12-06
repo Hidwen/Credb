@@ -1,4 +1,4 @@
-📋 CreDB — Creator Dashboard: Complete Project Summary
+ CreDB — Creator Dashboard: Complete Project Summary
 1. Project Overview
 CreDB (Creator Dashboard) is a full-stack desktop/web application designed to help solo content creators manage their YouTube content publishing, analytics, and growth through an integrated AI assistant called Thiva.
 
@@ -17,6 +17,7 @@ The project is organized as a npm workspaces monorepo with three packages:
 
 
 Apply
+<table
 creadb/
 ├── client/          # React frontend (Vite)
 ├── server/          # Express backend API
@@ -24,6 +25,7 @@ creadb/
 ├── .continue/       # AI agent configuration
 ├── ENV_KEYS.md      # Environment variable documentation
 └── package.json     # Root monorepo config
+</table>
 Key Scripts (Root)
 npm run dev — Starts both server and client concurrently
 npm run dev:electron — Full stack + Electron window
